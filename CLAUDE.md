@@ -33,7 +33,7 @@ Lint can't run in a Claude cloud session (blocked download). GitHub runs it.
 | `src/client/Clips.luau` | made by `tools/clips.py`. Never open |
 | `default.project.json` | how files become the place, plus Lighting and Workspace settings |
 | `build.luau`, `maps/` | makes the maps and the kit of models. Never open `maps/source`: huge |
-| `models/` | his models. A new .glb pushed here is **uploaded to his account for good** by `models.yml`: ask first |
+| `models/`, `textures/`, `sounds/` | his models, pictures and sounds. A new file pushed here is **uploaded to his account for good** by `models.yml`: ask first |
 | `tests/logic`, `tests/cloud` | rules tested here / on a real Roblox server |
 | `tools/` | `ci.py` all checks, `map.luau` maps, `refs.py` references and keys, `cloud.py` talks to Roblox |
 | `places.json` | which Roblox places are the test one and the real one |
