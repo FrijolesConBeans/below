@@ -1,0 +1,33 @@
+name: Check
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  check:
+    name: Automatic checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with: { path: .bin, key: "tools-${{ hashFiles('rokit.toml', 'tools/setup.sh') }}" }
+      - run: tools/setup.sh
+      - run: python3 tools/ci.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: below, path: "BELOW.rbxl\nreport.md", if-no-files-found: ignore }
+  test-place:
+    name: Private test place
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: { group: test-place, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: below }
+      - run: python3 tools/cloud.py test
+        env: { ROBLOX_KEY: "${{ secrets.ROBLOX_KEY }}" }

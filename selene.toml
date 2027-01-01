@@ -1,0 +1,6 @@
+std = "roblox"
+exclude = ["tests/*", "tools/*", "build.luau"]
+
+[lints]
+mixed_table = "allow" # small rows like { "Run", "SprintToggleAction", 100, 100 }
+multiple_statements = "allow"

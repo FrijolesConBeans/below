@@ -11,11 +11,27 @@ end
 for _, n in { "Lobby", "Clinic" } do
 	local m = load(n)
 	m.Name = n
-	for _, k in { "FurnitureList", "FurnitureInfo", "PlaceFurniture" } do if n == "Lobby" or true then m[k].Parent = m[k].Parent end end
-	for _, f in { m.Markers, m.Zones } do for _, d in f:GetDescendants() do if d.ClassName == "Part" then d.Transparency = 1 end end end
-	for _, d in m.Doors:GetChildren() do if not d:GetAttribute("Boards") then d.CanCollide, d.CanQuery, d.CastShadow, d.Transparency = false, false, false, 1 end end
-	for _, d in m.Lamps:GetDescendants() do if d.ClassName == "PointLight" then d.Brightness *= (if n == "Lobby" then 0.3 else 0.22) end end -- the exported lamps are far too strong here
-	for _, d in m.Walls:GetChildren() do if d.Material == roblox.Enum.Material.Marble then d.Material = roblox.Enum.Material.Concrete end end
+	for _, k in { "FurnitureList", "FurnitureInfo", "PlaceFurniture" } do
+		if n == "Lobby" or true then m[k].Parent = m[k].Parent end
+	end
+	for _, f in { m.Markers, m.Zones } do
+		for _, d in f:GetDescendants() do
+			if d.ClassName == "Part" then d.Transparency = 1 end
+		end
+	end
+	for _, d in m.Doors:GetChildren() do
+		if not d:GetAttribute("Boards") then
+			d.CanCollide, d.CanQuery, d.CastShadow, d.Transparency = false, false, false, 1
+		end
+	end
+	for _, d in m.Lamps:GetDescendants() do
+		if d.ClassName == "PointLight" then
+			d.Brightness *= (if n == "Lobby" then 0.3 else 0.22)
+		end
+	end -- the exported lamps are far too strong here
+	for _, d in m.Walls:GetChildren() do
+		if d.Material == roblox.Enum.Material.Marble then d.Material = roblox.Enum.Material.Concrete end
+	end
 	if n == "Clinic" then
 		local e = m.Gates.ExitDoor
 		prompt(e, "Leave", "End the round")
@@ -27,8 +43,11 @@ for _, n in { "Lobby", "Clinic" } do
 		local g = I.new("SurfaceGui")
 		g.Name, g.Face, g.LightInfluence, g.SizingMode, g.PixelsPerStud = "Gui", roblox.Enum.NormalId.Front, 0.6, roblox.Enum.SurfaceGuiSizingMode.PixelsPerStud, 50
 		local t = I.new("TextLabel")
-		t.Name, t.Size, t.Position, t.BackgroundTransparency, t.TextScaled, t.TextColor3, t.Text = "Text", U2.fromScale(0.88, 0.88), U2.fromScale(0.06, 0.06), 1, true, C3.fromRGB(240, 238, 222), "ZOMBIES"
-		t.Parent = g; g.Parent = b; b.Parent = m
+		t.Name, t.Size, t.Position, t.BackgroundTransparency, t.TextScaled, t.TextColor3, t.Text =
+			"Text", U2.fromScale(0.88, 0.88), U2.fromScale(0.06, 0.06), 1, true, C3.fromRGB(240, 238, 222), "ZOMBIES"
+		t.Parent = g
+		g.Parent = b
+		b.Parent = m
 		prompt(b, "Start", "Zombies")
 		for _, p in m.Markers.Spawns:GetChildren() do
 			local l = I.new("SpawnLocation")
@@ -37,7 +56,9 @@ for _, n in { "Lobby", "Clinic" } do
 			l.Parent = m
 		end
 		local far = V3.new(1500, 0, 0)
-		for _, d in m:GetDescendants() do if d.ClassName == "Part" or d.ClassName == "SpawnLocation" then d.CFrame = d.CFrame + far end end
+		for _, d in m:GetDescendants() do
+			if d.ClassName == "Part" or d.ClassName == "SpawnLocation" then d.CFrame = d.CFrame + far end
+		end
 	end
 	fs.writeFile("maps/" .. n .. ".rbxm", roblox.serializeModel({ m }))
 end

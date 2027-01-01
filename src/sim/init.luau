@@ -52,7 +52,9 @@ function module.Start()
 	end
 	if RunService:IsServer() then
 		Players.PlayerAdded:Connect(ensureInput)
-		for _, player in Players:GetPlayers() do ensureInput(player) end
+		for _, player in Players:GetPlayers() do
+			ensureInput(player)
+		end
 	end
 	RunService:BindToSimulation(module.Simulate)
 end

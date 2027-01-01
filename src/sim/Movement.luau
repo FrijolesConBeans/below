@@ -26,7 +26,7 @@ function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePar
 	local _, flick = pressed(root, context, "LightAction")
 	local now, down = time(), root:GetAttribute("Down") == true
 	local crouch, run = root:GetAttribute("Crouch") == true, root:GetAttribute("Running") == true
-	local breath: number, rest: number = root:GetAttribute("Breath") or Config.sprintFor, root:GetAttribute("RestAt") or 0
+	local breath: number, rest: number = (root:GetAttribute("Breath") :: number?) or Config.sprintFor, (root:GetAttribute("RestAt") :: number?) or 0
 	local worn = root:GetAttribute("Worn") == true
 
 	if flick then root:SetAttribute("Light", root:GetAttribute("Light") ~= true) end
@@ -41,7 +41,9 @@ function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePar
 		crouch = false
 		breath = math.max(0, breath - dt)
 		rest = now + Config.restAfter
-		if breath <= 0 then worn, run = true, false end
+		if breath <= 0 then
+			worn, run = true, false
+		end
 	elseif now >= rest then
 		breath = math.min(Config.sprintFor, breath + dt * Config.sprintFor / Config.rest)
 		if breath >= Config.tired then worn = false end

@@ -18,7 +18,8 @@ local board = Lobby.StartBoard
 local text = board.Gui.Text
 local function draw()
 	local host = joined[1]
-	text.Text = `ZOMBIES\nThe clinic\n\n{#joined} of {Config.most} here\n` .. (if State:GetAttribute("Phase") ~= "lobby" then "A round is running" elseif host then `{host.DisplayName} can start` else "")
+	text.Text = `ZOMBIES\nThe clinic\n\n{#joined} of {Config.most} here\n`
+		.. (if State:GetAttribute("Phase") ~= "lobby" then "A round is running" elseif host then `{host.DisplayName} can start` else "")
 end
 local function rehost()
 	State:SetAttribute("Host", if joined[1] then joined[1].UserId else 0)
@@ -36,7 +37,7 @@ local function put(player: Player, spots: { Instance }, n: number)
 	local spot = spots[(n - 1) % #spots + 1] :: BasePart
 	pcall(function() player:RequestStreamAroundAsync(spot.Position, 5) end)
 	if root.Parent == nil then return end
-	local up = spot.Position.Y - spot.Size.Y / 2 + root.Size.Y / 2 + humanoid.HipHeight + 0.1;
+	local up = spot.Position.Y - spot.Size.Y / 2 + root.Size.Y / 2 + humanoid.HipHeight + 0.1
 	(root.Parent :: Model):PivotTo(CFrame.new(spot.Position.X, up, spot.Position.Z) * spot.CFrame.Rotation)
 end
 
@@ -74,7 +75,9 @@ local function start()
 		end)
 	end
 	local limit = os.clock() + 8
-	while waits > 0 and os.clock() < limit do task.wait() end
+	while waits > 0 and os.clock() < limit do
+		task.wait()
+	end
 	busy = false
 end
 
@@ -98,20 +101,32 @@ local function rescuable(player: Player, character: Model)
 		local r = body(by)
 		return by ~= player and root:GetAttribute("Down") == true and r ~= nil and r:GetAttribute("Down") ~= true and near(by, root, Config.reach + 4)
 	end
-	prompt.PromptButtonHoldBegan:Connect(function(by) if able(by) then began[by] = os.clock() end end)
-	prompt.PromptButtonHoldEnded:Connect(function(by) task.delay(0.2, function() began[by] = nil end) end)
+	prompt.PromptButtonHoldBegan:Connect(function(by)
+		if able(by) then began[by] = os.clock() end
+	end)
+	prompt.PromptButtonHoldEnded:Connect(function(by)
+		task.delay(0.2, function() began[by] = nil end)
+	end)
 	prompt.Triggered:Connect(function(by)
 		if began[by] and os.clock() - began[by] > Config.revive - 0.3 and able(by) then Life.raise(player) end
 	end)
 	root:GetAttributeChangedSignal("Down"):Connect(function()
 		prompt.Enabled = root:GetAttribute("Down") == true
 		if prompt.Enabled then
-			for other in inside do if other ~= player then Note:FireClient(other, `{player.DisplayName} is down`) end end
+			for other in inside do
+				if other ~= player then Note:FireClient(other, `{player.DisplayName} is down`) end
+			end
 		end
 	end)
 	while root.Parent do
 		local helped = false
-		for by in began do if able(by) then helped = true else began[by] = nil end end
+		for by in began do
+			if able(by) then
+				helped = true
+			else
+				began[by] = nil
+			end
+		end
 		if (root:GetAttribute("Helped") == true) ~= helped then root:SetAttribute("Helped", helped) end
 		task.wait(0.1)
 	end
@@ -136,11 +151,16 @@ local function added(player: Player)
 	if player.Presence == Enum.PlayerPresence.Connected then return connected(player) end
 	local c: RBXScriptConnection
 	c = player:GetPropertyChangedSignal("Presence"):Connect(function()
-		if player.Presence == Enum.PlayerPresence.Connected then c:Disconnect() connected(player) end
+		if player.Presence == Enum.PlayerPresence.Connected then
+			c:Disconnect()
+			connected(player)
+		end
 	end)
 end
 Players.PlayerAdded:Connect(added)
-for _, p in Players:GetPlayers() do task.spawn(added, p) end
+for _, p in Players:GetPlayers() do
+	task.spawn(added, p)
+end
 Players.PlayerRemoving:Connect(function(player)
 	local i = table.find(joined, player)
 	if i then table.remove(joined, i) end
@@ -159,7 +179,9 @@ if RunService:IsStudio() then
 		while task.wait(0.5) do
 			for p in inside do
 				local root = body(p)
-				if root and math.abs(root.Position.X - pad.Position.X) < 2.5 and math.abs(root.Position.Z - pad.Position.Z) < 2.5 and root:GetAttribute("Down") ~= true then Life.hurt(p, 15) end
+				if root and math.abs(root.Position.X - pad.Position.X) < 2.5 and math.abs(root.Position.Z - pad.Position.Z) < 2.5 and root:GetAttribute("Down") ~= true then
+					Life.hurt(p, 15)
+				end
 			end
 		end
 	end)
@@ -168,13 +190,22 @@ end
 -- Everyone down or gone: the round is over
 local since: number? = nil
 while task.wait(0.25) do
-	if State:GetAttribute("Phase") ~= "round" or busy then since = nil continue end
+	if State:GetAttribute("Phase") ~= "round" or busy then
+		since = nil
+		continue
+	end
 	local up, any = false, false
 	for p in inside do
 		local root = body(p)
-		if root then any = true if root:GetAttribute("Down") ~= true then up = true end end
+		if root then
+			any = true
+			if root:GetAttribute("Down") ~= true then up = true end
+		end
 	end
-	if up then since = nil continue end
+	if up then
+		since = nil
+		continue
+	end
 	since = since or os.clock()
 	if os.clock() - since > (if any then 4 else 1) then toLobby("Everyone went down") end
 end

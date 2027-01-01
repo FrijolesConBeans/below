@@ -1,0 +1,20 @@
+# The real game. Never runs by itself: somebody has to start it by hand and type PUBLISH. Claude only starts it after Gus says yes to that version.
+name: Publish to the real game
+on:
+  workflow_dispatch:
+    inputs:
+      confirm: { description: "Type PUBLISH to send the current main to the real game", required: true }
+permissions: { contents: read }
+concurrency: { group: production, cancel-in-progress: false }
+jobs:
+  publish:
+    if: inputs.confirm == 'PUBLISH' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: tools/setup.sh
+      - run: python3 tools/ci.py
+      - run: python3 tools/cloud.py production
+        env: { ROBLOX_KEY: "${{ secrets.ROBLOX_KEY }}" }

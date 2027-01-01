@@ -1,0 +1,7 @@
+# The one list of tool versions. tools/setup.sh reads it, and Rokit can too (`rokit install`) on a computer.
+[tools]
+rojo = "rojo-rbx/rojo@7.8.1"
+lune = "lune-org/lune@0.11.2"
+selene = "Kampfkarren/selene@0.33.0"
+stylua = "JohnnyMorganz/StyLua@2.7.0"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.71.0"

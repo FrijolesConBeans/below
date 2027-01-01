@@ -1,0 +1,4 @@
+syntax = "Luau"
+column_width = 180
+indent_type = "Tabs"
+collapse_simple_statement = "Always"
