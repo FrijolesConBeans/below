@@ -1,8 +1,8 @@
-# Sends new models to Gus's Roblox account (permanent, he said yes to guns, men and furniture on 2027-01-01) and saves their ids.
+# Sends new models to Gus's Roblox account (permanent, he said yes to guns, men and furniture, then textures and sounds, on 2027-01-01) and saves their ids.
 # The only workflow that may write to the repo: it commits assets.json and models/kit.rbxm. That commit doesn't start other workflows.
 name: Models
 on:
-  push: { branches: [main], paths: ["models/**.glb", "tools/kit.luau"] }
+  push: { branches: [main], paths: ["models/**.glb", "textures/**.png", "sounds/**.mp3", "tools/models.py"] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: models, cancel-in-progress: false }
