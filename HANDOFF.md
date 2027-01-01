@@ -7,6 +7,8 @@ Stage 1 (Zombies), parts 1 and 2 are written:
 - **Guns:** aiming, firing, kick, reloading, switching, spread, damage that falls with distance, bullet holes, muzzle flash. The server decides every hit. Endless rounds in the lobby, limited in a round, and the 1911 never runs out.
 - **Look:** the lobby is an old abandoned hospital (his pick): peeling cream over faded green, worn tiles, tube lights that flicker, stains, pipes, a bed bay. `tools/dress.luau` does all of it from `textures/`, which were made from the browser game's own surfaces. The clinic only has the surfaces so far, not the panels, stains and tubes.
 - **Sounds:** room air, far-off noises, footsteps, shots, reloading (`src/client/Sounds.client.luau`).
+- **Flashlight:** `src/client/Torch.client.luau`. Four cones, a bounce light and a steady hand. The old one was blocked by the player's own shoulder, so your own body and gun cast no shadow on your screen. Only one light casts shadows, and only lamps within 140 studs shine.
+- **Sounds don't play yet:** his key needs the `asset-permissions` write scope, then `tools/cloud.py` gives the game permission by itself on the next push.
 - **Perks:** all five work.
 - **Bodies:** everyone is drawn as one of his men with his own walk and run, and you see your own arms.
 
@@ -35,7 +37,9 @@ Stage 3 is Hunted. Rules and numbers are in the browser game's `shared/` folder 
 | Clinic after its lamps were dimmed, notes without a shadow | never | |
 | Part 2 on a phone: lobby, guns, aiming, mirror | 2027-01-01 | Gus, three screenshots |
 | The hospital look, sounds, flicker, mirror background, new hand positions | never in Roblox | Room and hands were drawn outside Roblox from the real files. Brightness there proves nothing |
-| Heist: anything at all | never | Real-server tests: the monster walked from the basement to the front doors, hunted, lost people and wandered five minutes without sticking. Screens ran on a pretend device. Items, rooms and the Alpha were drawn outside Roblox |
+| Heist start, hospital hallway, lobby look, boards | 2027-01-01 | Gus, six screenshots: dressing and boards look right |
+| New flashlight, mirror, pistol hands | never in Roblox | Tested on a pretend device and drawn outside Roblox |
+| Heist: loot, puzzles, monster, escape | never | Real-server tests: the monster walked from the basement to the front doors, hunted, lost people and wandered five minutes without sticking. Screens ran on a pretend device. Items, rooms and the Alpha were drawn outside Roblox |
 | Controller, two players, rescue | never | |
 
 ## Good to know
