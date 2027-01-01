@@ -8,7 +8,7 @@ Stage 1 (Zombies), parts 1 and 2 are written:
 - **Look:** the lobby is an old abandoned hospital (his pick): peeling cream over faded green, worn tiles, tube lights that flicker, stains, pipes, a bed bay. `tools/dress.luau` does all of it from `textures/`, which were made from the browser game's own surfaces. The clinic only has the surfaces so far, not the panels, stains and tubes.
 - **Sounds:** room air, far-off noises, footsteps, shots, reloading (`src/client/Sounds.client.luau`).
 - **Flashlight:** `src/client/Torch.client.luau`. Four cones, a bounce light and a steady hand. The old one was blocked by the player's own shoulder, so your own body and gun cast no shadow on your screen. Only one light casts shadows, and only lamps within 140 studs shine.
-- **Sounds don't play yet:** his key needs the `asset-permissions` write scope, then `tools/cloud.py` gives the game permission by itself on the next push.
+- **Sound permission:** sounds are private, so `tools/cloud.py` gives the game permission on every push. Roblox accepted all 30 on 2027-01-01. Not heard on a phone yet.
 - **Perks:** all five work.
 - **Bodies:** everyone is drawn as one of his men with his own walk and run, and you see your own arms.
 
