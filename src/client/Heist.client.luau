@@ -98,9 +98,9 @@ local function text(at: UDim2, anchor: Vector2, size: number, align: Enum.TextXA
 	return l
 end
 local job = text(UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0), 17, Enum.TextXAlignment.Center)
-local purse = text(UDim2.new(0, 20, 0, 50), Vector2.zero, 17, Enum.TextXAlignment.Left)
-local carried = text(UDim2.new(0, 20, 0, 74), Vector2.zero, 14, Enum.TextXAlignment.Left)
-local chips = make("Frame", gui, { Position = UDim2.new(0, 20, 0, 102), Size = UDim2.fromOffset(200, 14), BackgroundTransparency = 1 })
+local purse = text(UDim2.fromOffset(20, 50), Vector2.zero, 17, Enum.TextXAlignment.Left)
+local carried = text(UDim2.fromOffset(20, 74), Vector2.zero, 14, Enum.TextXAlignment.Left)
+local chips = make("Frame", gui, { Position = UDim2.fromOffset(20, 102), Size = UDim2.fromOffset(200, 14), BackgroundTransparency = 1 })
 make("UIListLayout", chips, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
 local chip: { [string]: Frame } = {}
 for i, c in Loot.cards do
@@ -234,7 +234,7 @@ UserInputService.InputBegan:Connect(function(input, used)
 end)
 
 -- Phone buttons for both
-local touch = make("Frame", gui, { Position = UDim2.new(0, 20, 0, 126), Size = UDim2.fromOffset(140, 50), BackgroundTransparency = 1 })
+local touch = make("Frame", gui, { Position = UDim2.fromOffset(20, 126), Size = UDim2.fromOffset(140, 50), BackgroundTransparency = 1 })
 for i, b in { { "Bag", function() open(true) end }, { "Heal", function() Storage.Do:FireServer("heal") end } } do
 	local k = make("TextButton", touch, {
 		Position = UDim2.fromOffset((i - 1) * 62, 0),
