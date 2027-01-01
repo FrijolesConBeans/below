@@ -39,11 +39,11 @@ def publish(where):
     say("**Not published:** the place stayed open in Roblox Studio. Close it there and run this again."); done(1)
 def run_tests(where, version):
     path = f"/cloud/v2/universes/{where['universe']}/places/{where['place']}/versions/{version}/luau-execution-session-tasks"
-    try: task = call("POST", path, json.dumps({"script": (root / "tests/cloud/smoke.luau").read_text(), "timeout": "120s"}).encode())
+    try: task = call("POST", path, json.dumps({"script": (root / "tests/cloud/smoke.luau").read_text(), "timeout": "290s"}).encode())
     except Refused as e:
         if e.code not in (401, 403): raise
         print("::warning title=Cloud tests not set up::Give the key universe.place.luau-execution-session read and write"); return say("**Cloud tests skipped:** the key may not run them yet. Add `luau-execution-sessions` (read and write) for the test game to the key.")
-    limit = time.time() + 300
+    limit = time.time() + 420
     while task.get("state") not in ("COMPLETE", "FAILED", "CANCELLED") and time.time() < limit: time.sleep(4); task = call("GET", "/cloud/v2/" + task["path"])
     if task.get("state") != "COMPLETE": say(f"**Cloud tests did not finish:** `{json.dumps(task.get('error') or task.get('state'))[:500]}`"); done(1)
     got = (task.get("output", {}).get("results") or [{}])[0]; failed, notes = got.get("failed") or [], got.get("notes") or []

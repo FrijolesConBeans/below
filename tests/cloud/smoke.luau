@@ -23,7 +23,7 @@ check("every module loads in Roblox itself", function()
 		if m:IsA("ModuleScript") then assert(type(require(m)) == "table", m.Name) end
 	end
 end)
-for _, name in { "Lobby", "Clinic" } do
+for _, name in { "Lobby", "Clinic", "Hospital" } do
 	local map = workspace:FindFirstChild(name)
 	check(name .. " is there", function() assert(map) end)
 	if not map then continue end
@@ -92,6 +92,133 @@ check("a man's bones move when the game moves them", function()
 	local after = head.TransformedWorldCFrame.Position.Y
 	man:Destroy()
 	assert(before - after > 0.5, `the head went from {before} to {after}`)
+end)
+-- ---- Heist, with pretend people, because there are no real ones in here
+local Heist = require(game:GetService("ServerScriptService").Heist)
+local Loot = require(Storage.Loot)
+check("a heist can be set up: loot, cards, computers, locked doors, a monster", function()
+	Heist.begin({}, "normal", 7)
+	local items, cards, screens, drawn = 0, 0, 0, 0
+	for _, m in workspace.Loot:GetChildren() do
+		local kind = m:GetAttribute("Kind")
+		if not kind then
+			screens += 1
+			continue
+		end
+		items += 1
+		if kind:match("^card:") then
+			cards += 1
+		end
+		assert(m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart"), kind .. " has nothing to see")
+		if Loot.valuables[kind] and m.PrimaryPart and m.PrimaryPart:FindFirstChild("Prompt") then
+			drawn += 1
+		end
+	end
+	assert(items >= 290 and cards == 5 and screens == 6 and drawn > 100, `{items} things, {cards} cards, {screens} computers, {drawn} with a button`)
+	local locked = 0
+	for _, d in workspace.Hospital.Doors:GetChildren() do
+		if d:GetAttribute("Lock") ~= "" then
+			locked += 1
+		end
+		assert(d.CanCollide, "a door starts open")
+	end
+	assert(locked == 19, `{locked} locked doors`)
+	table.insert(results.notes, `{items} things to take, {#workspace:GetDescendants()} things in the world`)
+end)
+check("every kind of thing has its own model", function()
+	for kind in Loot.valuables do
+		assert(game:GetService("ServerStorage").Things:FindFirstChild(kind), kind)
+	end
+end)
+local crowd = {}
+Heist.people = function() return crowd end
+local world = Heist.world()
+world.people = function() return crowd end
+local function person(at) return { id = "A", pos = at, yaw = 0, speed = 0, velocity = Vector3.zero, hidden = nil, down = false, crouch = false, light = true, busy = false } end
+local Hunter = require(game:GetService("ServerScriptService").Hunter)
+-- Runs the monster as fast as the server can, until something is true or the time (in its own seconds) is up
+local function run(h, seconds, until_)
+	local t, slow = 0, os.clock()
+	while t < seconds do
+		local waited = 0
+		while h.looking and waited < 200 do
+			task.wait()
+			waited += 1
+		end
+		h:update(1 / 30)
+		t += 1 / 30
+		if os.clock() - slow > 0.02 then
+			task.wait()
+			slow = os.clock()
+		end
+		if until_() then return t end
+	end
+	return nil
+end
+Heist.running = false -- only the test moves it from here
+local start = Heist.beast().pos
+check("the monster finds its way from the basement to a noise by the front doors, through shut doors", function()
+	local front = workspace.Hospital.Markers.Spawns:GetChildren()[1].Position
+	local h = Hunter.new(world, start, "normal", "chaser", 3)
+	h.asleep = 0
+	h:hear(front, 4000)
+	h.clue, h.sure = front, 500
+	h:go(front)
+	local t = run(h, 240, function() return (h.pos - front).Magnitude < 16 end)
+	assert(t, `it got stuck at {h.pos}, {math.round((h.pos - front).Magnitude)} studs away`)
+	table.insert(results.notes, `basement to the front doors in {math.round(t)} seconds`)
+end)
+check("it sees someone in the open, chases and hits them", function()
+	local front = workspace.Hospital.Markers.Spawns:GetChildren()[1].Position - Vector3.yAxis * 2.5
+	local hurt = 0
+	world.hurt = function(_, amount)
+		hurt += amount
+	end
+	local h = Hunter.new(world, front + Vector3.new(0, 0, -30), "normal", "chaser", 5)
+	h.asleep = 0
+	crowd = { person(front) }
+	h.yaw = math.pi
+	assert(run(h, 30, function() return hurt > 0 end), `it never hit, and ended up at {h.pos}`)
+	crowd = {}
+end)
+check("it can't see through a wall, or someone crouching in the dark far off, and it loses people", function()
+	local front = workspace.Hospital.Markers.Spawns:GetChildren()[1].Position - Vector3.yAxis * 2.5
+	local h = Hunter.new(world, front + Vector3.new(0, 0, -36), "normal", "chaser", 6)
+	h.asleep, h.yaw = 0, math.pi
+	local p = person(front)
+	assert(h:canSee(p), "it should see this")
+	p.light, p.crouch = false, true
+	assert(not h:canSee(p), "it saw someone crouching in the dark 36 studs away")
+	p.light, p.crouch, p.hidden = true, false, 1
+	assert(not h:canSee(p), "it saw into a locker")
+	h.prey, h.lost, h.clue, h.sure = "A", 0, front, 3
+	crowd = {}
+	assert(run(h, 20, function() return h.prey == nil end), "it never gave up")
+end)
+check("left alone it keeps wandering, and never gets stuck or leaves the building", function()
+	local h = Hunter.new(world, start, "normal", "prowler", 11)
+	h.asleep = 0
+	local far, last, still, longest, at = 0, h.pos, 0, 0, h.pos
+	run(h, 300, function()
+		far += (h.pos - last).Magnitude
+		if (h.pos - at).Magnitude > 4 then
+			at, still = h.pos, 0
+		else
+			still += 1 / 30
+		end
+		longest = math.max(longest, still)
+		last = h.pos
+		return false
+	end)
+	assert(far > 900, `it only walked {math.round(far)} studs in five minutes`)
+	assert(longest < 40, `it stood still for {math.round(longest)} seconds at {at}`)
+	local low = workspace:Raycast(h.pos + Vector3.yAxis * 3, Vector3.yAxis * -12)
+	assert(low, `it's off the map at {h.pos}`)
+	table.insert(results.notes, `{math.round(far)} studs walked in five minutes, longest stop {math.round(longest)} seconds`)
+end)
+check("the round ends cleanly", function()
+	Heist.stop()
+	assert(#workspace.Loot:GetChildren() == 0 and not workspace:FindFirstChild("Beast"))
 end)
 -- Roblox's own pathfinding, as a second opinion on tools/map.luau. Notes only, because it can fail for its own reasons.
 local from = workspace.Clinic.Markers.Spawns:GetChildren()[1].Position

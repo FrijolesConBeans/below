@@ -137,12 +137,12 @@ local function draw(player: Player, root: BasePart, humanoid: Humanoid, dt: numb
 	}, base, dt)
 	Rigs.wear(o.rig, out, base)
 	if player == me then
-		o.rig.model.Parent = if down then nil else workspace
+		o.rig.model.Parent = if down or root:GetAttribute("Hidden") then nil else workspace
 		Rigs.mine = { rig = o.rig, out = out, base = base, hold = o.pose.hold, gun = name }
 	end
 	local gun = o.gun
 	if gun then
-		gun.Parent = if down or humanoid.Health <= 0 then nil else workspace
+		gun.Parent = if down or humanoid.Health <= 0 or root:GetAttribute("Hidden") then nil else workspace
 		if gun.Parent then gun:PivotTo(o.pose.hold) end
 	end
 	-- A new shot since last time?

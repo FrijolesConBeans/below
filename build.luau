@@ -1,6 +1,6 @@
 -- Gets everything ready for the place. lune run build.luau
 -- maps/source + models/kit.rbxm  ->  maps/Lobby.rbxm, maps/Clinic.rbxm, maps/Kit.rbxm
-local fs, luau, roblox = require("@lune/fs"), require("@lune/luau"), require("@lune/roblox")
+local fs, luau, roblox, serde = require("@lune/fs"), require("@lune/luau"), require("@lune/roblox"), require("@lune/serde")
 local I, CF, V3, C3, U2, E = roblox.Instance, roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.UDim2, roblox.Enum
 local dress = require("./tools/dress")
 local ROUND = CF.Angles(0, math.pi, 0) -- Roblox turns every uploaded model round. This turns it back
@@ -55,6 +55,25 @@ end
 for _, name in GUNS do
 	assert(guns:FindFirstChild(name), "no model for the gun " .. name)
 end
+local beasts = I.new("Folder")
+beasts.Name, beasts.Parent = "Beasts", kit
+for _, m in raw:GetChildren() do
+	if m.Name == "monsters/Alpha" then
+		local mesh
+		for _, d in m:GetDescendants() do
+			if d.ClassName == "MeshPart" then mesh = d end
+		end
+		local beast, base = I.new("Model"), I.new("Part")
+		beast.Name, base.Name, base.Size, base.Transparency = "Alpha", "RootPart", V3.new(1, 1, 1), 1
+		quiet(mesh, true)
+		mesh.Color = C3.new(1, 1, 1)
+		mesh.Name, mesh.Parent = "Skin", beast
+		quiet(base, false)
+		base.CFrame, base.Parent, beast.PrimaryPart = CF.identity, beast, base
+		beast.Parent = beasts
+	end
+end
+fs.writeFile("maps/Things.rbxm", roblox.serializeModel({ require("./tools/things")() }))
 fs.writeFile("maps/Kit.rbxm", roblox.serializeModel({ kit }))
 
 local function prompt(part, name, action, object, hold, reach)
@@ -77,7 +96,8 @@ local function plate(name, size, cf, colour, parent)
 end
 
 dress.materials()
-for _, n in { "Lobby", "Clinic" } do
+local plan = serde.decode("json", fs.readFile("maps/source/hospital-plan.json"))
+for _, n in { "Lobby", "Clinic", "Hospital" } do
 	local m = roblox.deserializeModel(fs.readFile("maps/source/BELOW_" .. n .. ".rbxmx"))[1]
 	m.Name = n
 	-- The real furniture. The plain blocks stay, unseen, as what you bump into
@@ -114,7 +134,9 @@ for _, n in { "Lobby", "Clinic" } do
 		end
 	end
 	for _, d in m.Doors:GetChildren() do
-		if not d:GetAttribute("Boards") then
+		if n == "Hospital" then
+			dress.door(d, plan.locks[d:GetAttribute("Number") + 1])
+		elseif not d:GetAttribute("Boards") then
 			d.CanCollide, d.CanQuery, d.CastShadow, d.Transparency = false, false, false, 1
 		end
 	end
@@ -125,6 +147,8 @@ for _, n in { "Lobby", "Clinic" } do
 			end
 		end -- the exported lamps are far too strong here
 		dress.surfaces(m)
+	elseif n == "Hospital" then
+		dress.hospital(m)
 	else
 		dress.lobby(m, function(name, x, y, z, turn, solid)
 			local from = assert(pieces[name], "no model for the furniture " .. name)
@@ -140,11 +164,25 @@ for _, n in { "Lobby", "Clinic" } do
 	end
 	if n == "Clinic" then
 		prompt(m.Gates.ExitDoor, "Prompt", "Leave", "End the round", 0.4, 12)
+	elseif n == "Hospital" then
+		for _, name in { "Loot", "VaultLoot", "Computers", "Workbenches" } do
+			m.Markers[name]:Destroy() -- the round lays these out itself, from hospital-plan.json
+		end
+		for _, d in m:GetDescendants() do
+			if d.ClassName == "Part" or d.ClassName == "MeshPart" then
+				d.CFrame += V3.new(-1500, 0, 0)
+			end
+		end
 	else
 		local things = m.Markers.HallThings
 		local board = plate("StartBoard", V3.new(9, 6, 0.3), things.start.CFrame * CF.new(0, 0.6, 0), C3.fromRGB(24, 40, 36), m)
 		words(board, E.NormalId.Front, "ZOMBIES", "Text")
 		prompt(board, "Prompt", "Start", "Zombies", 0.4, 12)
+		for _, b in { { "ModeBoard", things.map, "Change mode", "Mode" }, { "LevelBoard", things.level, "Change", "Difficulty" } } do
+			local p = plate(b[1], V3.new(7.4, 4.6, 0.3), b[2].CFrame, C3.fromRGB(24, 40, 36), m)
+			words(p, E.NormalId.Front, b[4], "Text")
+			prompt(p, "Prompt", b[3], b[4], 0, 9)
+		end
 		for _, p in m.Markers.Spawns:GetChildren() do
 			local l = I.new("SpawnLocation")
 			l.Name, l.Anchored, l.CanCollide, l.Transparency, l.Size, l.Neutral, l.Duration = "Spawn", true, false, 1, V3.new(3, 0.2, 3), true, 0

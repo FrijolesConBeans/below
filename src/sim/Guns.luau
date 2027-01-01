@@ -49,7 +49,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 	local now, slot = time(), number(root, "Slot", 1)
 	local name = root:GetAttribute("Gun" .. slot) :: string?
 	local g = name and Arms.guns[name]
-	local able = g ~= nil and root:GetAttribute("Down") ~= true and root:GetAttribute("Dead") ~= true
+	local able = g ~= nil and root:GetAttribute("Down") ~= true and root:GetAttribute("Dead") ~= true and not root:GetAttribute("Hidden")
 	local look = read("LookAction")
 	local aimed = typeof(look) == "Vector3" and look.Magnitude > 0.5 and look.Magnitude < 2 -- also false for broken numbers, and while a menu is open
 
@@ -68,7 +68,7 @@ function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart
 		if done ~= 0 then root:SetAttribute("ReloadAt", 0) end
 		return
 	end
-	local endless = root:GetAttribute("Endless") == true or Arms.endless[name] == true
+	local endless = root:GetAttribute("Endless") == true or (Arms.endless[name] == true and root:GetAttribute("Heist") ~= true)
 	local mag, spare = number(root, "Mag" .. slot, g.mag), number(root, "Spare" .. slot, 0)
 	if done > 0 then
 		if now >= done then

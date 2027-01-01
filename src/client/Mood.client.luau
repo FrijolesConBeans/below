@@ -17,17 +17,34 @@ local function set(lamp: BasePart, on: boolean)
 		if l:IsA("Light") then l.Enabled = on end
 	end
 end
+-- Heist: now and then the monster puts out every lamp around it for a while
+local State = game:GetService("ReplicatedStorage"):WaitForChild("State")
+local black, blackAt = 0, Vector3.zero
+State:GetAttributeChangedSignal("Dark"):Connect(function()
+	black, blackAt = os.clock() + 9, (State:GetAttribute("DarkAt") :: Vector3?) or Vector3.zero
+end)
 local function each(on: boolean)
-	local lamps = lobby:FindFirstChild("Lamps")
-	if not lamps then return end
-	for _, l in lamps:GetChildren() do -- looked up each time, because far parts come and go
-		if l:GetAttribute("Mode") == "flicker" then set(l :: BasePart, on) end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	for _, map in { lobby, workspace:FindFirstChild("Hospital") or lobby } do
+		local lamps = map:FindFirstChild("Lamps")
+		for _, l in if lamps then lamps:GetChildren() else {} do -- looked up each time, because far parts come and go
+			if not l:IsA("BasePart") or (l.Position - eye).Magnitude > 260 then continue end
+			local out = os.clock() < black and (l.Position - blackAt).Magnitude < 90
+			if l:GetAttribute("Mode") == "flicker" or out or l:GetAttribute("Out") then
+				l:SetAttribute("Out", out or nil)
+				set(l, on and not out)
+			end
+		end
 	end
 end
 task.spawn(function()
 	while true do
 		each(true)
-		task.wait(2 + math.random() * 7)
+		local rest = os.clock() + 2 + math.random() * 7
+		repeat
+			task.wait(0.3)
+			if os.clock() < black + 1 then each(true) end
+		until os.clock() > rest
 		for _ = 1, math.random(1, 3) do -- a stutter or two, never a strobe
 			each(false)
 			task.wait(0.05 + math.random() * 0.1)

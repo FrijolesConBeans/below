@@ -6,12 +6,17 @@ local Arms = require(script.Parent.Parent.Arms)
 local Config = require(script.Parent.Parent.Config)
 
 local group = {}
-local hits: { [Player]: number }, raised: { [Player]: boolean } = {}, {} -- waiting for the next step, server only
+local hits: { [Player]: number }, raised: { [Player]: boolean }, mended: { [Player]: number } = {}, {}, {} -- waiting for the next step, server only
 
 function group.full(root: BasePart): number return Config.hp * (if root:GetAttribute("Perk") == "blood" then Arms.boost.blood else 1) end
 function group.hurt(player: Player, amount: number)
 	assert(RunService:IsServer() and amount > 0, "only the server can hurt, and by more than nothing")
 	hits[player] = (hits[player] or 0) + amount
+end
+-- Sets health to this, if it's more. For bandages and medkits
+function group.mend(player: Player, to: number)
+	assert(RunService:IsServer(), "only the server can heal")
+	mended[player] = to
 end
 function group.raise(player: Player)
 	assert(RunService:IsServer(), "only the server can help someone up")
@@ -45,10 +50,11 @@ function group.SimulatePlayer(player: Player, _humanoid: Humanoid, root: BasePar
 			down = true
 			root:SetAttribute("DownUntil", now + Config.bleed)
 		end
-	elseif hp < full and now > ((root:GetAttribute("HurtAt") :: number?) or 0) + Config.healAfter then
+	elseif root:GetAttribute("Heist") ~= true and hp < full and now > ((root:GetAttribute("HurtAt") :: number?) or 0) + Config.healAfter then
 		hp = math.min(full, hp + Config.heal * dt)
 	end
-	raised[player] = nil
+	if mended[player] and not down then hp = math.clamp(mended[player], hp, full) end
+	raised[player], mended[player] = nil, nil
 	root:SetAttribute("Health", hp)
 	root:SetAttribute("Down", down)
 end
@@ -56,7 +62,7 @@ end
 function group.Start()
 	if not RunService:IsServer() then return end
 	Players.PlayerRemoving:Connect(function(p)
-		hits[p], raised[p] = nil, nil
+		hits[p], raised[p], mended[p] = nil, nil, nil
 	end)
 	RunService.PostSimulation:Connect(function()
 		for _, player in Players:GetPlayers() do

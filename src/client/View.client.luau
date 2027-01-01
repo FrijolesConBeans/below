@@ -56,6 +56,9 @@ RunService.RenderStepped:Connect(function(dt)
 			local g = Arms.guns[tostring(root:GetAttribute("Gun" .. tostring(root:GetAttribute("Slot") or 1)))]
 			Rigs.aim += ((if root:GetAttribute("Aiming") == true and g then 1 else 0) - Rigs.aim) * (1 - math.exp(-14 * dt))
 			camera.FieldOfView = Config.view / (1 + ((if g then g.zoom else 1) - 1) * Rigs.aim)
+			if root:GetAttribute("Hidden") then
+				humanoid.CameraOffset += Vector3.new(0, 0, -0.9)
+			end
 			b.CFrame = camera.CFrame * CFrame.new(0.7, -0.7, 0) * CFrame.Angles(0, math.rad(1), 0)
 		else
 			local head = c:FindFirstChild("Head") :: BasePart?

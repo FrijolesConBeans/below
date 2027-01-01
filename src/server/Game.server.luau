@@ -4,14 +4,23 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Storage = game:GetService("ReplicatedStorage")
 local Config = require(Storage.Config)
+local Heist = require(script.Parent.Heist)
 local Hits = require(script.Parent.Hits)
 local Life = require(Storage.Simulation.Life)
 local Loadouts = require(script.Parent.Loadouts)
 local State, Note = Storage.State, Storage.Note
-local Lobby, Clinic = workspace.Lobby, workspace.Clinic
+local Lobby, Clinic, Hospital = workspace.Lobby, workspace.Clinic, workspace.Hospital
 
 State:SetAttribute("Phase", "lobby")
 State:SetAttribute("Host", 0)
+State:SetAttribute("Mode", "heist")
+State:SetAttribute("Level", "normal")
+local MODES = {
+	heist = { "HEIST", "The hospital", "Turn on computers, steal what you can, get out. Something hunts you" },
+	zombies = { "ZOMBIES", "The clinic", "No monsters yet, only the map" },
+}
+local LEVELS =
+	{ easy = { "normal", "It misses things and tires fast" }, normal = { "hard", "It learns from what you do" }, hard = { "easy", "It notices everything and rarely lets go" } }
 local joined: { Player } = {}
 local inside: { [Player]: boolean } = {}
 local busy = false
@@ -20,7 +29,11 @@ local board = Lobby.StartBoard
 local text = board.Gui.Text
 local function draw()
 	local host = joined[1]
-	text.Text = `ZOMBIES\nThe clinic\n\n{#joined} of {Config.most} here\n`
+	local mode, level = State:GetAttribute("Mode") :: string, State:GetAttribute("Level") :: string
+	local m = (MODES :: any)[mode]
+	Lobby.ModeBoard.Gui.Text.Text = `{m[1]}\n{m[3]}`
+	Lobby.LevelBoard.Gui.Text.Text = `Difficulty: {level}\n{(LEVELS :: any)[level][2]}`
+	text.Text = `{m[1]}\n{m[2]}\n\n{#joined} of {Config.most} here\n`
 		.. (if State:GetAttribute("Phase") ~= "lobby" then "A round is running" elseif host then `{host.DisplayName} can start` else "")
 end
 local function rehost()
@@ -49,6 +62,7 @@ local function near(player: Player, part: BasePart, reach: number): boolean
 end
 
 local function toLobby(why: string)
+	Heist.stop()
 	for p in inside do
 		if p.Parent then
 			Note:FireClient(p, why, true)
@@ -65,15 +79,17 @@ local function start()
 	busy = true
 	State:SetAttribute("Phase", "round")
 	draw()
-	local spots = Clinic.Markers.Spawns:GetChildren()
+	local heist = State:GetAttribute("Mode") == "heist"
+	local spots: { Instance } = (if heist then Hospital else Clinic).Markers.Spawns:GetChildren()
+	if heist then Heist.begin(table.clone(joined), State:GetAttribute("Level") :: string) end
 	local waits = 0
 	for i, p in table.clone(joined) do
 		inside[p] = true
-		Note:FireClient(p, "The clinic", true)
+		Note:FireClient(p, if heist then `Get {State:GetAttribute("Need")} computers working, then get out` else "The clinic", true)
 		waits += 1
 		task.spawn(function()
 			put(p, spots, i)
-			Loadouts.wear(p, false)
+			if not heist then Loadouts.wear(p, false) end
 			waits -= 1
 		end)
 	end
@@ -87,6 +103,24 @@ end
 board.Prompt.Triggered:Connect(function(player)
 	if player == joined[1] and near(player, board, 20) then start() end
 end)
+for _, b in { { Lobby.ModeBoard, "Mode" }, { Lobby.LevelBoard, "Level" } } do
+	local part, what = b[1] :: any, b[2] :: string
+	part.Prompt.Triggered:Connect(function(player)
+		if player ~= joined[1] or State:GetAttribute("Phase") ~= "lobby" or not near(player, part, 20) then return end
+		local now = State:GetAttribute(what) :: string
+		State:SetAttribute(what, if what == "Mode" then (if now == "heist" then "zombies" else "heist") else (LEVELS :: any)[now][1])
+		draw()
+	end)
+end
+-- Out of the building with everything they carry
+local banked: { [Player]: number } = {}
+Heist.left = function(player: Player, worth: number)
+	inside[player] = nil
+	banked[player] = (banked[player] or 0) :: number + worth
+	player:SetAttribute("Banked", banked[player])
+	Note:FireClient(player, `You got out with ${worth}. ${banked[player]} in all`, true)
+	task.spawn(function() player:LoadCharacterAsync() end)
+end
 Clinic.Gates.ExitDoor.Prompt.Triggered:Connect(function(player)
 	if player == joined[1] and not busy and near(player, Clinic.Gates.ExitDoor, 20) then toLobby("Back in the lobby") end
 end)
@@ -174,6 +208,7 @@ local function connected(player: Player)
 		character:WaitForChild("HumanoidRootPart")
 		Loadouts.wear(player, true)
 		humanoid.Died:Connect(function()
+			Heist.died(player)
 			inside[player] = nil
 			task.wait(3)
 			if player.Parent and player.Character == character then player:LoadCharacterAsync() end
@@ -199,8 +234,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	local i = table.find(joined, player)
 	if i then table.remove(joined, i) end
-	inside[player] = nil
-	last[player] = nil
+	inside[player], last[player], banked[player] = nil, nil, nil
 	rehost()
 end)
 
@@ -243,5 +277,7 @@ while task.wait(0.25) do
 		continue
 	end
 	since = since or os.clock()
-	if os.clock() - since > (if any then 4 else 1) then toLobby("Everyone went down") end
+	if os.clock() - since > (if any then 4 else 1) then
+		toLobby(if State:GetAttribute("Mode") == "heist" then (if next(inside) then "It got you" else "The heist is over") else "Everyone went down")
+	end
 end

@@ -5,6 +5,8 @@
   "Workspace": {
    "$properties": {
     "StreamingEnabled": true,
+    "StreamingMinRadius": 110,
+    "StreamingTargetRadius": 320,
     "Gravity": 196.2,
     "AuthorityMode": {
      "Enum": 0
@@ -27,6 +29,9 @@
    },
    "Clinic": {
     "$path": "maps/Clinic.rbxm"
+   },
+   "Hospital": {
+    "$path": "maps/Hospital.rbxm"
    }
   },
   "Players": {
@@ -70,6 +75,18 @@
     },
     "Report": {
      "$path": "src/client/Report.client.luau"
+    },
+    "Heist": {
+     "$path": "src/client/Heist.client.luau"
+    },
+    "Hack": {
+     "$path": "src/client/Hack.client.luau"
+    },
+    "Beast": {
+     "$path": "src/client/Beast.client.luau"
+    },
+    "BeastPose": {
+     "$path": "src/client/BeastPose.luau"
     },
     "Mood": {
      "$path": "src/client/Mood.client.luau"
@@ -196,9 +213,35 @@
    },
    "Choose": {
     "$className": "RemoteEvent"
+   },
+   "Hack": {
+    "$className": "RemoteEvent"
+   },
+   "Do": {
+    "$className": "RemoteEvent"
+   },
+   "Loot": {
+    "$path": "src/Loot.luau"
+   },
+   "Puzzles": {
+    "$path": "src/Puzzles.luau"
+   }
+  },
+  "ServerStorage": {
+   "Things": {
+    "$path": "maps/Things.rbxm"
    }
   },
   "ServerScriptService": {
+   "Heist": {
+    "$path": "src/server/Heist.luau"
+   },
+   "Hunter": {
+    "$path": "src/server/Hunter.luau"
+   },
+   "Bags": {
+    "$path": "src/server/Bags.luau"
+   },
    "Game": {
     "$path": "src/server/Game.server.luau"
    },

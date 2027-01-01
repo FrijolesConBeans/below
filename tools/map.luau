@@ -18,8 +18,19 @@ local NEED = { -- map = { folder path = smallest number of things in it }
 		["Lamps"] = 1,
 		["Walls"] = 100,
 	},
+	Hospital = {
+		["Markers/Spawns"] = 8,
+		["Markers/Hides"] = 56,
+		["Doors"] = 106,
+		["Gates"] = 4,
+		["Lamps"] = 200,
+		["Zones/Rooms"] = 135,
+		["Zones/Exits"] = 3,
+		["Walls"] = 1600,
+		["Furniture"] = 5000,
+	},
 }
-local PROMPTS = { Lobby = { "StartBoard", "Markers/HallGuns/GunSpot" }, Clinic = { "Gates/ExitDoor" } }
+local PROMPTS = { Lobby = { "StartBoard", "ModeBoard", "LevelBoard", "Markers/HallGuns/GunSpot" }, Clinic = { "Gates/ExitDoor" }, Hospital = {} }
 local REACH = {
 	Lobby = { "Markers/HallGuns", "Markers/HallThings" },
 	Clinic = { "Markers/WallGuns", "Markers/Perks", "Markers/MysteryBoxes", "Markers/AmmoBoxes", "Markers/Power", "Markers/UpgradeBench" },
@@ -89,6 +100,10 @@ for name, need in NEED do
 		end
 	end
 
+	if name == "Hospital" then -- three floors, which this grid can't do. What can be reached was worked out in hospital-plan.json, and the monster walks it on a real server
+		print(`OK {name}: {#map:GetDescendants()} things, {#solid} solid`)
+		continue
+	end
 	-- a walking grid, one cell per stud: blocked where a body wouldn't fit, and only where there is floor
 	local spawns = map.Markers.Spawns:GetChildren()
 	local feet = spawns[1].CFrame.Position.Y - spawns[1].Size.Y / 2

@@ -56,6 +56,7 @@ function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePar
 	if root:GetAttribute("Aiming") == true and not down then
 		pace *= Config.aiming
 	end
+	if root:GetAttribute("Hidden") then pace = 0 end
 	humanoid.WalkSpeed = pace
 
 	root:SetAttribute("Crouch", crouch)

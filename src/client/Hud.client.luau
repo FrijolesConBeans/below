@@ -216,7 +216,7 @@ RunService.RenderStepped:Connect(function()
 	rounds.Visible = g ~= nil and not down and not Rigs.open
 	dot.Visible = g ~= nil and not down and not Rigs.open and Rigs.aim < 0.5
 	if g and name then
-		local endless = root:GetAttribute("Endless") == true or Arms.endless[name] == true
+		local endless = root:GetAttribute("Endless") == true or (Arms.endless[name] == true and root:GetAttribute("Heist") ~= true)
 		rounds.Text = if ((root:GetAttribute("ReloadAt") :: number?) or 0) > 0
 			then "Reloading"
 			else `{root:GetAttribute("Mag" .. slot) or g.mag} / {if endless then "∞" else root:GetAttribute("Spare" .. slot) or 0}`

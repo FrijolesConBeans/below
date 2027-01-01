@@ -135,6 +135,13 @@ function M.world(opts)
 	return w
 end
 
+-- One shared file by itself, for rules that don't need players
+function M.file(path)
+	return luau.load(
+		luau.compile(fs.readFile(path)),
+		{ debugName = path, environment = { Vector3 = roblox.Vector3, Color3 = roblox.Color3, CFrame = roblox.CFrame }, injectGlobals = true }
+	)()
+end
 function M.near(a, b, slack, what) assert(math.abs(a - b) <= slack, `{what}: wanted {b} (within {slack}), got {a}`) end
 M.v = roblox.Vector3.new
 return M

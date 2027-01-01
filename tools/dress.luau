@@ -270,4 +270,110 @@ function dress.lobby(m, piece)
 		end
 	end
 end
+
+-- Hospital doors. Locked ones carry their card's colour
+local LOCK = { green = C3.fromRGB(79, 163, 90), yellow = C3.fromRGB(210, 173, 60), blue = C3.fromRGB(74, 127, 196), red = C3.fromRGB(192, 70, 58), black = C3.fromRGB(30, 30, 34) }
+function dress.door(d, lock)
+	surface(d, "Paint", if lock == "" then C3.fromRGB(150, 158, 146) else C3.fromRGB(120, 126, 122))
+	local way = I.new("PathfindingModifier") -- the monster goes through doors, it just takes a moment
+	way.Label, way.PassThrough, way.Parent = if lock == "" then "Shut" else "Locked", true, d
+	d.CanCollide, d.CanQuery, d.CastShadow = true, true, true
+	if lock == "" then return end
+	local wide = d.Size.X > d.Size.Z
+	for _, side in { E.NormalId.Front, E.NormalId.Back, E.NormalId.Left, E.NormalId.Right } do
+		local flat = side == E.NormalId.Front or side == E.NormalId.Back
+		if flat ~= wide then continue end
+		local g, f = I.new("SurfaceGui"), I.new("Frame")
+		g.Name, g.Face, g.LightInfluence, g.SizingMode, g.PixelsPerStud, g.MaxDistance = "Band", side, 0.55, E.SurfaceGuiSizingMode.PixelsPerStud, 20, 140
+		f.Size, f.Position, f.BackgroundColor3, f.BorderSizePixel = U2.new(1, 0, 0, 16), U2.new(0, 0, 0.42, 0), LOCK[lock], 0
+		f.Parent, g.Parent = g, d
+	end
+end
+
+-- The browser game's colour for each part of the hospital, faded
+local HUES = {
+	teal = C3.fromRGB(112, 140, 136),
+	yellow = C3.fromRGB(164, 150, 108),
+	blue = C3.fromRGB(112, 128, 146),
+	red = C3.fromRGB(146, 100, 90),
+	pink = C3.fromRGB(164, 128, 126),
+	violet = C3.fromRGB(126, 116, 138),
+	green = C3.fromRGB(118, 146, 122),
+	grey = C3.fromRGB(134, 138, 130),
+	brown = C3.fromRGB(136, 118, 96),
+	cream = C3.fromRGB(206, 200, 178),
+}
+function dress.hospital(m)
+	local folder = I.new("Folder")
+	folder.Name, folder.Parent = "Dressing", m
+	local function parse(s)
+		local word, hue = s:match("^(%a+):?(%a*)")
+		return WORDS[word] or "Concrete", HUES[hue] or HUES.grey
+	end
+	for _, p in m.Walls:GetChildren() do
+		local look = tostring(p:GetAttribute("Look") or "concrete")
+		local a, b = look:match("^([^|]+)|?(.*)$")
+		local name, hue = parse(a)
+		if b == "" then -- floors and ceilings
+			surface(p, name, if name == "Lino" then hue:Lerp(WHITE, 0.35) else C3.fromRGB(196, 196, 186))
+			continue
+		end
+		local other, tint = parse(b)
+		local function full(n) return if n == "Plaster" then CREAM elseif n == "WallTile" then C3.fromRGB(226, 232, 220) else C3.fromRGB(190, 186, 176) end
+		surface(p, name, full(name))
+		local s, c = p.Size, p.CFrame.Position
+		local thinX = s.X < s.Z
+		local long = if thinX then s.Z else s.X
+		if long < 1.4 or s.Y < 6 then continue end
+		for _, way in { -1, 1 } do -- the second look is for the side facing +
+			local n = if thinX then V3.new(way, 0, 0) else V3.new(0, 0, way)
+			local half = (if thinX then s.X else s.Z) / 2
+			local kind, paint = if way > 0 then other else name, if way > 0 then tint else hue
+			if kind ~= name then
+				local at = c + n * (half + 0.02)
+				surface(thin("Side", V3.new(long, s.Y, 0.04), CF.lookAt(at, at + n), folder), kind, full(kind))
+			end
+			if kind ~= "Plaster" then continue end
+			local at = V3.new(c.X, c.Y - s.Y / 2 + 2.3, c.Z) + n * (half + 0.05)
+			local low = thin("Panel", V3.new(long, 4.6, 0.06), CF.lookAt(at, at + n), folder)
+			surface(low, "Paint", paint)
+			low.CanQuery = true
+			if long > 6 and rnd() < 0.2 then
+				local w = 3 + rnd() * 3
+				local u = (rnd() - 0.5) * (long - w)
+				local q = V3.new(c.X, c.Y - s.Y / 2 + 8.6, c.Z) + n * (half + 0.07) + V3.new(if thinX then 0 else u, 0, if thinX then u else 0)
+				local k, g, l = thin("Mark", V3.new(w, 5, 0.02), CF.lookAt(q, q + n), folder), I.new("SurfaceGui"), I.new("ImageLabel")
+				k.Transparency = 1
+				g.Name, g.Face, g.LightInfluence, g.CanvasSize, g.MaxDistance = "Gui", E.NormalId.Front, 1, V2.new(256, 256), 70
+				l.Size, l.BackgroundTransparency, l.Image, l.ImageRectOffset, l.ImageRectSize, l.ImageTransparency =
+					U2.fromScale(1, 1), 1, picture("marks"), V2.new(math.floor(rnd() * 4) * 256, 0), V2.new(256, 256), 0.05
+				l.Parent, g.Parent = g, k
+			end
+		end
+	end
+	-- Tubes that shine down, so a lamp doesn't light the floor above it
+	for _, lamp in m.Lamps:GetChildren() do
+		local power = lamp:GetAttribute("Power") or 1
+		for _, l in lamp:GetChildren() do
+			l:Destroy()
+		end
+		local warm = lamp:GetAttribute("Kind") == "warm"
+		local d = I.new("SurfaceLight")
+		d.Name, d.Face, d.Angle, d.Range, d.Brightness, d.Shadows = "Down", E.NormalId.Bottom, 150, 19, 0.55 * math.min(1.6, power), false
+		d.Color = if warm then C3.fromRGB(255, 214, 160) else C3.fromRGB(206, 226, 232)
+		d.Parent = lamp
+		lamp.CastShadow = false
+		lamp:SetAttribute("Mode", if rnd() < 0.14 then "flicker" else "on")
+	end
+	for _, s in m.Signs:GetDescendants() do
+		if s.ClassName == "Part" then
+			surface(s, "Paint", s.Color:Lerp(C3.fromRGB(70, 84, 74), 0.6))
+		elseif s.ClassName == "SurfaceGui" then
+			s.MaxDistance = 90
+		end
+	end
+	for _, g in m.Gates:GetChildren() do
+		surface(g, "Steel", C3.fromRGB(190, 180, 160))
+	end
+end
 return dress
