@@ -113,6 +113,15 @@ local function scatter(things: { Bags.Thing }, at: Vector3)
 	end
 end
 
+local SOUND = { door = "rbxassetid://101652269954954", creak = "rbxassetid://111690628515428", latch = "rbxassetid://118834746288727", knock = "rbxassetid://96079699326123" }
+local function ring(name: string, from: BasePart, volume: number, pitch: number)
+	local s = Instance.new("Sound")
+	s.SoundId, s.Volume, s.PlaybackSpeed, s.RollOffMode, s.RollOffMinDistance, s.RollOffMaxDistance = (SOUND :: any)[name], volume, pitch, Enum.RollOffMode.InverseTapered, 8, 140
+	s.Parent = from
+	s:Play()
+	task.delay(6, function() s:Destroy() end)
+end
+
 -- ---- doors
 local function swing(i: number, open: boolean, how: string)
 	local d = doors[i]
@@ -128,6 +137,12 @@ local function swing(i: number, open: boolean, how: string)
 	local goal = if open then hinge * CFrame.Angles(0, if how == "break" then 1.9 else 1.5, 0) * hinge:ToObjectSpace(d.shut) else d.shut
 	TweenService:Create(d.leaf, TweenInfo.new(if how == "break" then 0.12 else 0.4, Enum.EasingStyle.Quad), { CFrame = goal }):Play()
 	d.leaf:SetAttribute("Open", open)
+	ring(
+		if how == "break" then "door" elseif how == "card" or how == "pick" then "latch" else "creak",
+		d.leaf,
+		if how == "break" then 1 else 0.45,
+		if how == "break" then 0.7 else 1
+	)
 	d.prompt.ActionText, d.prompt.ObjectText, d.prompt.Enabled = if open then "Close" else "Open", "Door", not d.broken
 	noise(d.shut.Position, if how == "break" then 45 elseif how == "card" then 9 else 8)
 end
@@ -153,6 +168,7 @@ for _, child in map.Doors:GetChildren() do
 		else
 			Note:FireClient(player, if d.lock == "black" then "You need the black card" else `You need the {d.lock} card or a higher one`)
 			noise(d.shut.Position, 6)
+			ring("latch", d.leaf, 0.4, 0.8)
 		end
 	end)
 end

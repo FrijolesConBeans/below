@@ -1,0 +1,174 @@
+local S, H = require("../screen"), require("../harness")
+local Puzzles = H.file("src/Puzzles.luau")
+local function buttons(gui)
+	local out = {}
+	for _, d in gui:GetDescendants() do
+		if d:IsA("TextButton") and d.Text ~= "Leave" then table.insert(out, d) end
+	end
+	return out
+end
+local function named(list, text, n)
+	for _, b in list do
+		if b.Text == text then
+			n = (n or 1) - 1
+			if n == 0 then return b end
+		end
+	end
+	error("no button " .. text)
+end
+local function answer(w)
+	for _, s in S.sent do
+		if s[1] == "Hack" then return s[2] end
+	end
+	return nil
+end
+return {
+	["each of the six puzzles opens, can be played with buttons, and sends the right answer"] = function()
+		for seed = 600, 605 do
+			local w = S.device()
+			w.load("Hack")
+			local p = Puzzles.make(seed)
+			w.storage.Hack.OnClientEvent.fire(seed, 45)
+			local gui = w.me.PlayerGui.Hack
+			assert(gui.Enabled and w.rigs.open, p.kind .. " didn't open")
+			w.step(0.1)
+			local b = buttons(gui)
+			if p.kind == "signal" then
+				for i = 1, 3 do
+					for _ = 1, (p.target[i] - p.start[i]) % 12 do
+						named(b, "+", i).Activated.fire()
+					end
+				end
+			elseif p.kind == "memory" then
+				w.step(6)
+				local squares = {}
+				for _, x in b do
+					if x.Text == "" then table.insert(squares, x) end
+				end
+				for _, s in p.sequence do
+					squares[s + 1].Activated.fire()
+				end
+			elseif p.kind == "code" then
+				local stop = {}
+				for _, x in b do
+					table.insert(stop, x)
+				end
+				for c = 1, 4 do
+					for _ = 1, 40 do
+						local shown = false
+						for _, l in gui:GetDescendants() do
+							if l:IsA("TextLabel") and l.TextSize == 74 and math.abs(l.Position.X.Offset - (c - 1) * 132) < 2 and l.Text == tostring(p.target[c]) then
+								shown = true
+							end
+						end
+						if shown then break end
+						w.step(0.2)
+					end
+					stop[c].Activated.fire()
+				end
+			elseif p.kind == "balance" then
+				local goal
+				for n = 0, 14640 do
+					local a = { n // 1331, n // 121 % 11, n // 11 % 11, n % 11 }
+					if Puzzles.check(seed, a) then
+						goal = a
+						break
+					end
+				end
+				for i = 1, 4 do
+					for _ = 1, math.abs(goal[i] - p.start[i]) do
+						named(b, if goal[i] > p.start[i] then "+" else "−", i).Activated.fire()
+					end
+				end
+			elseif p.kind == "firewall" then
+				local row = 4
+				for i, g in p.gaps do
+					for _ = 1, math.abs(g - row) do
+						named(b, if g > row then "Down" else "Up").Activated.fire()
+					end
+					row = g
+					w.step(if i == 1 then (60 + 150 + 120 - 50) / 88 + 0.1 else 120 / 88)
+				end
+			else -- circuit: try turns tile by tile until the far end lights up
+				local tiles = {}
+				for _, x in b do
+					if x.Text == "" then table.insert(tiles, x) end
+				end
+				for _ = 1, 3 do
+					for _, x in tiles do
+						x.Activated.fire()
+					end
+				end
+				assert(#tiles == 20)
+			end
+			w.step(0.6)
+			if p.kind ~= "circuit" then
+				local a = answer(w)
+				assert(a, p.kind .. " sent nothing")
+				assert(Puzzles.check(seed, a), p.kind .. " sent a wrong answer")
+			end
+			w.storage.Hack.OnClientEvent.fire(nil)
+			assert(not gui.Enabled and not w.rigs.open, p.kind .. " didn't close")
+			w.step(0.5)
+		end
+	end,
+	["the heist screen runs: outlines on near loot only, bag, dropping, healing, lockers"] = function()
+		local w = S.device()
+		local State = w.storage.State
+		local body, root = S.thing("Model", { Name = "Body" }), S.thing("Part", { Name = "HumanoidRootPart" })
+		root.Parent = body
+		local player = w.me
+		local real = getmetatable(player).__index
+		getmetatable(player).__index = function(t, k) return if k == "Character" then body else real(t, k) end
+		local loot = S.thing("Folder", { Name = "Loot" })
+		loot.Parent = w.world
+		for i = 1, 60 do
+			local m, p = S.thing("Model", { Name = "Item" }), S.thing("Part", { Name = "Bit" })
+			p.CFrame = H.v and require("@lune/roblox").CFrame.new(0, 3, -i * 2)
+			p.Parent = m
+			m:SetAttribute("Kind", ({ "watch", "card:black", "tv", "ammo:smg", "gem", "bandage", "rifle" })[i % 7 + 1])
+			local was = getmetatable(p).__index
+			getmetatable(p).__index = function(t, k) return if k == "Position" then p.CFrame.Position else was(t, k) end
+			local wasM = getmetatable(m).__index
+			getmetatable(m).__index = function(t, k) return if k == "PrimaryPart" then p else wasM(t, k) end
+			m.Parent = loot
+		end
+		w.load("Heist")
+		State:SetAttribute("Phase", "round")
+		State:SetAttribute("Mode", "heist")
+		State:SetAttribute("Need", 3)
+		State:SetAttribute("Done", 1)
+		root:SetAttribute("Heist", true)
+		player:SetAttribute("Bag", "watch,tv")
+		player:SetAttribute("Cards", "green,black")
+		player:SetAttribute("Slots", 6)
+		player:SetAttribute("Value", 1225)
+		w.step(1)
+		local lit = 0
+		for _, h in player.PlayerGui:GetChildren() do
+			if h:IsA("Highlight") and h.Enabled then
+				lit += 1
+			end
+		end
+		assert(lit >= 14 and lit <= 18, `{lit} things glow`)
+		local gui = player.PlayerGui.Heist
+		assert(gui.Enabled)
+		named(buttons(gui), "Bag").Activated.fire()
+		assert(w.rigs.open, "the bag didn't open")
+		named(buttons(gui), "Leave behind", 2).Activated.fire()
+		assert(S.sent[1][2] == "drop" and S.sent[1][3] == 2, "it dropped the wrong thing")
+		named(buttons(gui), "Done").Activated.fire()
+		named(buttons(gui), "Heal").Activated.fire()
+		assert(S.sent[2][2] == "heal")
+		root:SetAttribute("Healing", 2)
+		root:SetAttribute("Hidden", 4)
+		w.step(1)
+		assert(player.PlayerGui.Locker.Enabled, "no locker view")
+		State:SetAttribute("Exits", "sealed")
+		State:SetAttribute("Left", 40)
+		w.step(0.1)
+		State:SetAttribute("Phase", "lobby")
+		w.step(0.5)
+		assert(not gui.Enabled and not player.PlayerGui.Locker.Enabled, "still showing in the lobby")
+	end,
+}

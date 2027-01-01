@@ -48,6 +48,15 @@ local function play(name: string, from: BasePart?, volume: number, speed: number
 	s:Play()
 end
 
+for _, what in { "Bag", "Cards", "bandage", "medkit", "lockpick", "Vest" } do -- something went in your bag
+	local was: any = nil
+	me:GetAttributeChangedSignal(what):Connect(function()
+		local now: any = me:GetAttribute(what)
+		if now ~= nil and was ~= nil and (if typeof(now) == "string" then #now > #was else now > was) then play("rack", nil, 0.3, 1.5) end
+		was = now
+	end)
+end
+
 local air = Instance.new("Sound")
 air.Name, air.SoundId, air.Looped, air.Volume, air.Parent = "Air", IDS["hospital-air"], true, 0.4, SoundService
 air:Play()

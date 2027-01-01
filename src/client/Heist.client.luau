@@ -2,6 +2,7 @@
 -- Heist on your screen: a glowing outline on loot near you, what's in your bag, how many computers are left, healing, and the view from inside a locker.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local Prompts = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Storage = game:GetService("ReplicatedStorage")
@@ -270,6 +271,7 @@ RunService.RenderStepped:Connect(function()
 	local r = root()
 	local on = r ~= nil and r:GetAttribute("Heist") == true and State:GetAttribute("Phase") == "round" and State:GetAttribute("Mode") == "heist"
 	gui.Enabled = on
+	Prompts.Enabled = not Rigs.open -- no buttons behind a menu
 	if not on and sheet.Visible then open(false) end
 	local hidden = r and r:GetAttribute("Hidden") :: number?
 	dark.Enabled = on and hidden ~= nil
