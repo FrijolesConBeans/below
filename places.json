@@ -1,4 +1,8 @@
 {
-  "production": { "name": "Below", "universe": 10798429139, "place": 128398344799676 },
-  "test": null
+  "production": null,
+  "test": {
+    "name": "Below",
+    "universe": 10798429139,
+    "place": 128398344799676
+  }
 }

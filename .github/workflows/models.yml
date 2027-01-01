@@ -1,0 +1,21 @@
+# Sends new models to Gus's Roblox account (permanent, he said yes to guns, men and furniture on 2027-01-01) and saves their ids.
+# The only workflow that may write to the repo: it commits assets.json and models/kit.rbxm. That commit doesn't start other workflows.
+name: Models
+on:
+  push: { branches: [main], paths: ["models/**.glb", "tools/kit.luau"] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: models, cancel-in-progress: false }
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/models.py
+        env: { ROBLOX_KEY: "${{ secrets.ROBLOX_KEY }}" }
+      - name: Save the ids, even after a failure
+        if: always()
+        run: |
+          git add assets.json models/kit.rbxm 2>/dev/null || git add assets.json
+          git diff --cached --quiet || { git -c user.name=github-actions -c user.email=actions@github.com commit -m "New model ids"; git pull --rebase; git push; }
