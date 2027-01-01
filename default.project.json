@@ -1,0 +1,116 @@
+{
+ "name": "BELOW",
+ "tree": {
+  "$className": "DataModel",
+  "Workspace": {
+   "$properties": {
+    "StreamingEnabled": true,
+    "Gravity": 196.2,
+    "AuthorityMode": {
+     "Enum": 0
+    },
+    "NextGenerationReplication": {
+     "Enum": 2
+    },
+    "PlayerScriptsUseInputActionSystem": {
+     "Enum": 2
+    },
+    "SignalBehavior2": {
+     "Enum": 2
+    },
+    "UseFixedSimulation": {
+     "Enum": 2
+    }
+   },
+   "Lobby": {
+    "$path": "maps/Lobby.rbxm"
+   },
+   "Clinic": {
+    "$path": "maps/Clinic.rbxm"
+   }
+  },
+  "Players": {
+   "$properties": {
+    "CharacterAutoLoads": false
+   }
+  },
+  "StarterPlayer": {
+   "$properties": {
+    "CameraMode": "LockFirstPerson",
+    "EnableMouseLockOption": false,
+    "CharacterUseJumpPower": false,
+    "CharacterJumpHeight": 0,
+    "CharacterWalkSpeed": 16.2
+   },
+   "StarterPlayerScripts": {
+    "View": {
+     "$path": "src/client/View.client.luau"
+    },
+    "Hud": {
+     "$path": "src/client/Hud.client.luau"
+    }
+   },
+   "StarterCharacterScripts": {
+    "Health": {
+     "$path": "src/server/Health.server.luau"
+    }
+   }
+  },
+  "StarterGui": {
+   "$properties": {
+    "ScreenOrientation": "LandscapeSensor"
+   }
+  },
+  "Lighting": {
+   "$properties": {
+    "Ambient": [
+     0.035,
+     0.04,
+     0.045
+    ],
+    "OutdoorAmbient": [
+     0,
+     0,
+     0
+    ],
+    "Brightness": 0,
+    "ClockTime": 0,
+    "EnvironmentDiffuseScale": 0,
+    "EnvironmentSpecularScale": 0.15,
+    "GlobalShadows": true,
+    "FogColor": [
+     0.012,
+     0.014,
+     0.016
+    ],
+    "FogStart": 20,
+    "FogEnd": 230,
+    "LightingStyle": {
+     "Enum": 0
+    },
+    "PrioritizeLightingQuality": {
+     "Bool": true
+    }
+   }
+  },
+  "ReplicatedStorage": {
+   "Config": {
+    "$path": "src/Config.luau"
+   },
+   "Simulation": {
+    "$path": "src/sim"
+   },
+   "State": {
+    "$className": "Configuration"
+   },
+   "Note": {
+    "$className": "RemoteEvent"
+   }
+  },
+  "ServerScriptService": {
+   "Game": {
+    "$path": "src/server/Game.server.luau"
+   }
+  }
+ }
+}

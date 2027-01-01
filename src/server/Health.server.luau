@@ -1,0 +1,1 @@
+-- Left empty on purpose: it replaces Roblox healing. ReplicatedStorage.Simulation.Life heals instead.
