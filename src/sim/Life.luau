@@ -8,11 +8,11 @@ local group = {}
 local hits: { [Player]: number }, raised: { [Player]: boolean } = {}, {} -- waiting for the next step, server only
 
 function group.hurt(player: Player, amount: number)
-	assert(RunService:IsServer() and amount > 0)
+	assert(RunService:IsServer() and amount > 0, "only the server can hurt, and by more than nothing")
 	hits[player] = (hits[player] or 0) + amount
 end
 function group.raise(player: Player)
-	assert(RunService:IsServer())
+	assert(RunService:IsServer(), "only the server can help someone up")
 	raised[player] = true
 end
 
