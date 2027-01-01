@@ -359,7 +359,7 @@ function dress.hospital(m)
 		end
 		local warm = lamp:GetAttribute("Kind") == "warm"
 		local d = I.new("SurfaceLight")
-		d.Name, d.Face, d.Angle, d.Range, d.Brightness, d.Shadows = "Down", E.NormalId.Bottom, 150, 19, 0.55 * math.min(1.6, power), false
+		d.Name, d.Face, d.Angle, d.Range, d.Brightness, d.Shadows = "Down", E.NormalId.Bottom, 150, 20, 0.85 * math.min(1.6, power), false
 		d.Color = if warm then C3.fromRGB(255, 214, 160) else C3.fromRGB(206, 226, 232)
 		d.Parent = lamp
 		lamp.CastShadow = false

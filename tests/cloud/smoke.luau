@@ -183,12 +183,23 @@ check("it sees someone in the open, chases and hits them", function()
 end)
 check("it can't see through a wall, or someone crouching in the dark far off, and it loses people", function()
 	local front = workspace.Hospital.Markers.Spawns:GetChildren()[1].Position - Vector3.yAxis * 2.5
-	local h = Hunter.new(world, front + Vector3.new(0, 0, -36), "normal", "chaser", 6)
-	h.asleep, h.yaw = 0, math.pi
-	local p = person(front)
-	assert(h:canSee(p), "it should see this")
+	local h = Hunter.new(world, front, "normal", "chaser", 6)
+	h.asleep = 0
+	local p, open = person(front), false
+	for i = 0, 35 do -- a spot in the same room with nothing in between
+		local a = i / 36 * math.pi * 2
+		h.pos, h.yaw = front + Vector3.new(math.sin(a), 0, math.cos(a)) * 32, a
+		if workspace:Raycast(h.pos + Vector3.yAxis * 3, Vector3.yAxis * -5) and h:canSee(p) then
+			open = true
+			break
+		end
+	end
+	assert(open, "it should see someone standing in the open with a light")
+	h.yaw += math.pi
+	assert(not h:canSee(p), "it has eyes in the back of its head")
+	h.yaw -= math.pi
 	p.light, p.crouch = false, true
-	assert(not h:canSee(p), "it saw someone crouching in the dark 36 studs away")
+	assert(not h:canSee(p), "it saw someone crouching in the dark 32 studs away")
 	p.light, p.crouch, p.hidden = true, false, 1
 	assert(not h:canSee(p), "it saw into a locker")
 	h.prey, h.lost, h.clue, h.sure = "A", 0, front, 3
