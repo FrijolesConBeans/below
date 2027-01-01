@@ -171,8 +171,9 @@ end
 function M.device()
 	M.sent = {}
 	local w = { now = 0, waits = {} }
+	local steps = {}
 	local run, input =
-		{ RenderStepped = M.signal(), Heartbeat = M.signal() }, {
+		{ RenderStepped = M.signal(), Heartbeat = M.signal(), BindToRenderStep = function(_, _, _, f) table.insert(steps, f) end }, {
 			InputBegan = M.signal(),
 			PreferredInput = roblox.Enum.PreferredInput and roblox.Enum.PreferredInput.Touch,
 			MouseIconEnabled = false,
@@ -211,7 +212,7 @@ function M.device()
 	end
 	local env = around({
 		game = { GetService = function(_, n) return assert(services[n], "no service " .. n) end },
-		workspace = setmetatable({ CurrentCamera = cam }, { __index = function(_, k) return world[k] end }),
+		workspace = setmetatable({ CurrentCamera = cam, Raycast = function(_, from, way) return w.ray and w.ray(from, way) end }, { __index = function(_, k) return world[k] end }),
 		task = {
 			spawn = spawn,
 			delay = function(s, f)
@@ -225,6 +226,7 @@ function M.device()
 				return s or 1 / 60
 			end,
 		},
+		RaycastParams = { new = function() return {} end },
 		os = { clock = function() return w.now end },
 		Instance = { new = function(c) return M.thing(c) end },
 		script = { Parent = { Rigs = "Rigs", BeastPose = "BeastPose" } },
@@ -254,6 +256,9 @@ function M.device()
 				end
 			end
 			run.RenderStepped.fire(1 / 30)
+			for _, f in steps do
+				f(1 / 30)
+			end
 			run.Heartbeat.fire(1 / 30)
 		end
 	end

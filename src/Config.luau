@@ -22,6 +22,5 @@ return table.freeze({
 	windAfter = 5, -- Second wind: how long you lie there before getting up by yourself
 	windHealth = 60,
 	view = 75,
-	light = { range = 94, angle = 66, bright = 2.6 },
 	most = 8,
 })

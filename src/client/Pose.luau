@@ -154,12 +154,10 @@ function Pose.step(m: Man, o: Stance, base: CFrame, dt: number): { [string]: CFr
 		local hold = m.hold
 		if o.armed then
 			local front = o.front
-			reach("UpperArmR", "LowerArmR", HAND, hold * (if front then Vector3.new(0.22, -0.45, 0.45) else Vector3.new(0.04, -0.11, 0.18)), right * 0.55 - Y)
-			reach("UpperArmL", "LowerArmL", HAND, hold * (if front then Vector3.new(0.1, -0.16, -math.min(1.1, front)) else Vector3.new(-0.13, -0.18, 0.11)), -right * 0.55 - Y)
-			if front then -- long guns: one hand behind the grip, the other palm up under the barrel
-				set("LowerArmR", world.LowerArmR * CFrame.Angles(0, -0.8, 0))
-				set("LowerArmL", world.LowerArmL * CFrame.Angles(0, -1.3, 0))
-			end
+			reach("UpperArmR", "LowerArmR", HAND, hold * (if front then Vector3.new(0.22, -0.45, 0.45) else Vector3.new(0.14, -0.3, 0.42)), right * 0.55 - Y)
+			reach("UpperArmL", "LowerArmL", HAND, hold * (if front then Vector3.new(0.1, -0.16, -math.min(1.1, front)) else Vector3.new(-0.22, -0.34, 0.3)), -right * 0.55 - Y)
+			set("LowerArmR", world.LowerArmR * CFrame.Angles(0, -0.8, 0)) -- behind the grip
+			if front then set("LowerArmL", world.LowerArmL * CFrame.Angles(0, -1.3, 0)) end -- long guns: palm up under the barrel
 		end
 	end
 	local out: { [string]: CFrame } = {}

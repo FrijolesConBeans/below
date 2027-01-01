@@ -49,6 +49,14 @@ def run_tests(where, version):
     got = (task.get("output", {}).get("results") or [{}])[0]; failed, notes = got.get("failed") or [], got.get("notes") or []
     say(f"Cloud tests on a real Roblox server: {got.get('passed', 0)} passed, {len(failed)} failed" + "".join(f"\n- {f}" for f in failed) + ("\n\nNotes:" + "".join(f"\n- {n}" for n in notes) if notes else ""))
     if failed or not got.get("passed"): done(1)
+def allow_sounds(where):
+    """Sounds are private: Roblox only plays them in a game that was given permission, even the owner's own. Never stops anything."""
+    ids = [i for n, i in json.loads((root / "assets.json").read_text()).items() if n.startswith("sounds/")]
+    ask = {"subjectType": "Universe", "subjectId": str(where["universe"]), "action": "Use", "requests": [{"assetId": i} for i in ids]}
+    try: got = call("PATCH", "/asset-permissions-api/v1/assets/permissions", json.dumps(ask).encode())
+    except Refused as e: return say(f"**Sounds won't play yet:** the key needs `asset-permissions` with write. Roblox said `{str(e)[:300]}`")
+    ok, bad = len(got.get("successAssetIds") or []), got.get("errors") or []
+    say(f"Permission to play sounds: {ok} of {len(ids)}" + (f", refused `{json.dumps(bad)[:300]}`" if bad or not ok else ""))
 def moderation():
     """Says which uploads Roblox hasn't approved. Those don't show or play yet. Never stops anything."""
     waiting = []
@@ -66,7 +74,8 @@ if __name__ == "__main__":
     try:
         if what == "test":
             version = call("POST", f"/universes/v1/{where['universe']}/places/{where['place']}/versions?versionType=Saved", (root / "BELOW.rbxl").read_bytes(), "application/octet-stream")["versionNumber"]
-            say(f"Saved version {version} on {where['name']}"); run_tests(where, version)
+            say(f"Saved version {version} on {where['name']}"); allow_sounds(where); run_tests(where, version)
+        else: allow_sounds(where)
         publish(where)
     except Refused as e: say(f"**Roblox said no:** `{re.sub(r'[A-Za-z0-9+/=]{60,}', '(hidden)', str(e))}`"); done(1)
     moderation()

@@ -38,7 +38,9 @@ local function room()
 	for _, name in { "Walls", "Dressing", "Furniture", "Lamps" } do
 		local folder = (glass.Parent :: Instance):FindFirstChild(name)
 		for _, p in if folder then folder:GetChildren() else {} do
-			if p:IsA("BasePart") and not HIDE[p.Name] and p.Name ~= "Wall" and p.Position.X < glass.Position.X + 79 then table.insert(found, p) end
+			if p:IsA("BasePart") and not HIDE[p.Name] and p.Name ~= "Wall" and p.Position.X < glass.Position.X + 79 and glass.CFrame:PointToObjectSpace(p.Position).Z < -0.6 then
+				table.insert(found, p)
+			end
 		end
 	end
 	if #found == built then return end

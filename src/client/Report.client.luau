@@ -5,8 +5,11 @@ local Players = game:GetService("Players")
 local me = Players.LocalPlayer
 if me.UserId ~= game.CreatorId then return end
 local label: TextLabel?, count = nil, 0
+local seen: { [string]: boolean } = {}
 LogService.MessageOut:Connect(function(text, kind)
 	if kind ~= Enum.MessageType.MessageError then return end
+	if seen[text] then return end
+	seen[text] = true
 	count += 1
 	if not label then
 		local gui = Instance.new("ScreenGui")

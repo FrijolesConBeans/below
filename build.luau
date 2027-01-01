@@ -84,7 +84,7 @@ local function prompt(part, name, action, object, hold, reach)
 end
 local function words(part, face, text, name)
 	local g, t = I.new("SurfaceGui"), I.new("TextLabel")
-	g.Name, g.Face, g.LightInfluence, g.SizingMode, g.PixelsPerStud = "Gui", face, 0.6, E.SurfaceGuiSizingMode.PixelsPerStud, 50
+	g.Name, g.Face, g.LightInfluence, g.SizingMode, g.PixelsPerStud = "Gui", face, 0.6, E.SurfaceGuiSizingMode.PixelsPerStud, if part.Size.Y < 2 then 28 else 50
 	t.Name, t.Size, t.Position, t.BackgroundTransparency, t.TextScaled, t.TextColor3, t.Text =
 		name, U2.fromScale(0.88, 0.88), U2.fromScale(0.06, 0.06), 1, true, C3.fromRGB(240, 238, 222), text
 	t.Parent, g.Parent = g, part
@@ -177,7 +177,7 @@ for _, n in { "Lobby", "Clinic", "Hospital" } do
 		local things = m.Markers.HallThings
 		local board = plate("StartBoard", V3.new(9, 6, 0.3), things.start.CFrame * CF.new(0, 0.6, 0), C3.fromRGB(24, 40, 36), m)
 		words(board, E.NormalId.Front, "ZOMBIES", "Text")
-		prompt(board, "Prompt", "Start", "Zombies", 0.4, 12)
+		prompt(board, "Prompt", "Start", "Heist", 0.4, 12)
 		for _, b in { { "ModeBoard", things.map, "Change mode", "Mode" }, { "LevelBoard", things.level, "Change", "Difficulty" } } do
 			local p = plate(b[1], V3.new(7.4, 4.6, 0.3), b[2].CFrame, C3.fromRGB(24, 40, 36), m)
 			words(p, E.NormalId.Front, b[4], "Text")

@@ -112,6 +112,64 @@ return {
 			w.step(0.5)
 		end
 	end,
+	["the flashlight comes on, stays steady, ignores a blink, lights up what it hits, and never ends up inside a wall"] = function()
+		local r = require("@lune/roblox")
+		local w = S.device()
+		local function give(o, more) -- answers the pretend device has to make up
+			local was = getmetatable(o).__index
+			getmetatable(o).__index = function(t, k) return if more[k] ~= nil then more[k] else was(t, k) end
+		end
+		local body, root, human = S.thing("Model", { Name = "Body" }), S.thing("Part", { Name = "HumanoidRootPart" }), S.thing("Humanoid", { Name = "Humanoid" })
+		root.Parent, human.Parent = body, body
+		give(w.me, { Character = body })
+		give(body, { FindFirstChildOfClass = function() return human end })
+		give(human, { Health = 100 })
+		give(root, { AssemblyLinearVelocity = r.Vector3.new(0, 0, -16) })
+		local wall, brick = 20, S.thing("Part")
+		w.ray = function(from, way)
+			local k = (-wall - from.Z) / way.Z
+			if way.Z >= 0 or k < 0 or k > 1 then return nil end
+			return { Position = from + way * k, Normal = r.Vector3.zAxis, Distance = way.Magnitude * k, Instance = brick }
+		end
+		w.load("Torch")
+		local function bright()
+			local sum = 0
+			for _, l in w.world.Flashlight:GetChildren() do
+				if l.Enabled then
+					sum += l.Brightness
+				end
+			end
+			return sum
+		end
+		local function bounce() return w.world.Bounce:GetChildren()[1] end
+		w.step(0.2)
+		assert(bright() == 0, "on by itself")
+		root:SetAttribute("Light", true)
+		w.step(0.8)
+		local full = bright()
+		assert(full > 2, `only {full} bright`)
+		assert(bounce().Enabled and bounce().Brightness > 0, "nothing bounces back")
+		local low, high = full, full
+		for _ = 1, 90 do -- three seconds of walking
+			w.step(1 / 30)
+			low, high = math.min(low, bright()), math.max(high, bright())
+		end
+		assert(high - low < full * 0.05, `it went from {low} to {high} while walking`)
+		root:SetAttribute("Light", false)
+		w.step(1 / 30)
+		root:SetAttribute("Light", true)
+		for _ = 1, 10 do
+			w.step(1 / 30)
+			assert(bright() > full * 0.9, "a correction from the server made it blink")
+		end
+		wall = 0.5
+		w.step(0.5)
+		assert(w.world.Flashlight.CFrame.Z > -0.5, "the light is inside the wall")
+		assert(bright() < full * 0.6, "blinding against a wall")
+		root:SetAttribute("Light", false)
+		w.step(1)
+		assert(bright() == 0 and not bounce().Enabled, "it stays on")
+	end,
 	["the heist screen runs: outlines on near loot only, bag, dropping, healing, lockers"] = function()
 		local w = S.device()
 		local State = w.storage.State

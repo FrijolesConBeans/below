@@ -93,6 +93,16 @@ check("a man's bones move when the game moves them", function()
 	man:Destroy()
 	assert(before - after > 0.5, `the head went from {before} to {after}`)
 end)
+-- Not a check, because it needs a permission only Gus can give the key. The summary says if sounds load
+do
+	local s, got = Instance.new("Sound"), "nothing"
+	s.SoundId, s.Parent = game:GetService("ServerScriptService").Heist.Source:match("rbxassetid://%d+") or "", workspace
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ s }, function(_, status) got = tostring(status) end)
+	end)
+	table.insert(results.notes, `a sound on the server: {got}, {math.round(s.TimeLength * 10) / 10} seconds long`)
+	s:Destroy()
+end
 -- ---- Heist, with pretend people, because there are no real ones in here
 local Heist = require(game:GetService("ServerScriptService").Heist)
 local Loot = require(Storage.Loot)

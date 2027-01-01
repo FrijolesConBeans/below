@@ -88,6 +88,9 @@
     "BeastPose": {
      "$path": "src/client/BeastPose.luau"
     },
+    "Torch": {
+     "$path": "src/client/Torch.client.luau"
+    },
     "Mood": {
      "$path": "src/client/Mood.client.luau"
     },

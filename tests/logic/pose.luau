@@ -35,7 +35,7 @@ return {
 		for _, o in { {}, { pitch = 0.7 }, { pitch = -0.7 }, { crouch = true }, { speed = 16, fwd = 1 }, { speed = 25, fwd = 1, run = true } } do
 			local w, m = stand("Worker", o)
 			local hand = w.LowerArmR * r.Vector3.new(0, 0.846, 0)
-			assert((hand - m.hold * r.Vector3.new(0.04, -0.11, 0.18)).Magnitude < 0.25, "the hand lost the gun")
+			assert((hand - m.hold * r.Vector3.new(0.14, -0.3, 0.42)).Magnitude < 0.25, "the hand lost the gun")
 		end
 	end,
 	["crouching is lower and going down is on the floor"] = function()

@@ -31,6 +31,7 @@ local function draw()
 	local host = joined[1]
 	local mode, level = State:GetAttribute("Mode") :: string, State:GetAttribute("Level") :: string
 	local m = (MODES :: any)[mode]
+	Lobby.StartBoard.Prompt.ObjectText = if mode == "heist" then "Heist" else "Zombies"
 	Lobby.ModeBoard.Gui.Text.Text = `{m[1]}\n{m[3]}`
 	Lobby.LevelBoard.Gui.Text.Text = `Difficulty: {level}\n{(LEVELS :: any)[level][2]}`
 	text.Text = `{m[1]}\n{m[2]}\n\n{#joined} of {Config.most} here\n`

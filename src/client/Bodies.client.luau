@@ -67,7 +67,7 @@ local function grip(root: BasePart, g: Arms.Gun, dt: number, speed: number): CFr
 	local held = CFrame.new(0.42, -0.5, out) * CFrame.Angles(0.02, 0.03, 0)
 	local c = held:Lerp(CFrame.new(0, -g.sight, out), aim) * CFrame.new(math.cos(bob) * 0.05 * move, -math.abs(math.sin(bob)) * 0.06 * move, 0)
 	if root:GetAttribute("Sprinting") == true then
-		c *= CFrame.new(-0.1, -0.15, 0.1) * CFrame.Angles(-0.35, 0.5, 0)
+		c *= if g.front then CFrame.new(-0.1, -0.15, 0.1) * CFrame.Angles(-0.35, 0.5, 0) else CFrame.new(-0.12, -0.12, 0.05) * CFrame.Angles(-0.2, 0.22, 0.12)
 	end
 	local done = (root:GetAttribute("ReloadAt") :: number?) or 0
 	if done > 0 then
@@ -99,12 +99,20 @@ local function draw(player: Player, root: BasePart, humanoid: Humanoid, dt: numb
 		}
 		o = new
 		all[player] = new
-		if player == me and rig.head then rig.head.LocalTransparencyModifier = 1 end -- you look out of it
+		if player == me then
+			if rig.head then rig.head.LocalTransparencyModifier = 1 end -- you look out of it
+			for _, d in rig.model:GetDescendants() do
+				if d:IsA("BasePart") then d.CastShadow = false end -- your own shoulder must not block your flashlight
+			end
+		end
 	end
 	local name = root:GetAttribute("Gun" .. tostring(root:GetAttribute("Slot") or 1)) :: string?
 	if o.gunName ~= name then
 		if o.gun then o.gun:Destroy() end
 		o.gun, o.gunName = if name then Rigs.gun(name, workspace) else nil, name
+		for _, d in if player == me and o.gun then o.gun:GetDescendants() else {} do
+			if d:IsA("BasePart") then d.CastShadow = false end
+		end
 		if player == me and o.gun and o.gun.PrimaryPart then -- a faint light of your own, so your hands and gun never turn into a black shape
 			local l = Instance.new("PointLight")
 			l.Range, l.Brightness, l.Color, l.Shadows, l.Parent = 4, 0.45, Color3.fromRGB(226, 232, 224), false, o.gun.PrimaryPart

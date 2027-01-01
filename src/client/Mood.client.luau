@@ -37,6 +37,20 @@ local function each(on: boolean)
 		end
 	end
 end
+-- Only the lamps near you shine. Hundreds at once make a phone drop its lighting, and that shows as jumps in brightness
+task.spawn(function()
+	while task.wait(0.4) do
+		local hospital, eye = workspace:FindFirstChild("Hospital"), workspace.CurrentCamera.CFrame.Position
+		local lamps = hospital and hospital:FindFirstChild("Lamps")
+		for _, l in if lamps then lamps:GetChildren() else {} do
+			local d = l:FindFirstChild("Down") :: SurfaceLight?
+			if d and l:GetAttribute("Mode") ~= "flicker" and not l:GetAttribute("Out") then
+				local far = (l :: BasePart).Position - eye
+				d.Enabled = far.Magnitude < 140 and math.abs(far.Y) < 16
+			end
+		end
+	end
+end)
 task.spawn(function()
 	while true do
 		each(true)
