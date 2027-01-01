@@ -25,7 +25,7 @@ if (root / "wally.toml").exists() and not (root / "wally.lock").exists(): bad("w
 files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=root, capture_output=True, text=True).stdout.split("\n")
 for name in filter(None, files):
     f = root / name
-    if f.suffix in {".rbxm", ".rbxl", ".png", ".jpg", ".glb", ".ogg", ".rbxmx"} or not f.is_file(): continue
+    if f.suffix in {".rbxm", ".rbxl", ".png", ".jpg", ".glb", ".ogg", ".mp3", ".rbxmx"} or not f.is_file(): continue
     t = f.read_text(errors="ignore")
     if re.search(r"_\|WARNING:-DO-NOT-SHARE|ghp_[A-Za-z0-9]{30}|[A-Za-z0-9+/]{200,}", t): bad(f"{name} looks like it holds a key or password")
 print(f"{errors} errors")
