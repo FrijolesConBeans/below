@@ -70,6 +70,12 @@
     },
     "Report": {
      "$path": "src/client/Report.client.luau"
+    },
+    "Mood": {
+     "$path": "src/client/Mood.client.luau"
+    },
+    "Sounds": {
+     "$path": "src/client/Sounds.client.luau"
     }
    },
    "StarterCharacterScripts": {
@@ -113,6 +119,60 @@
     "PrioritizeLightingQuality": {
      "Bool": true
     }
+   },
+   "Tone": {
+    "$className": "ColorCorrectionEffect",
+    "$properties": {
+     "Saturation": -0.12,
+     "Contrast": 0.1,
+     "TintColor": [
+      0.97,
+      1,
+      0.965
+     ]
+    }
+   },
+   "Glow": {
+    "$className": "BloomEffect",
+    "$properties": {
+     "Intensity": 0.5,
+     "Size": 22,
+     "Threshold": 1.1
+    }
+   }
+  },
+  "SoundService": {
+   "$properties": {
+    "AmbientReverb": "Hallway"
+   }
+  },
+  "MaterialService": {
+   "Paint": {
+    "$path": "maps/Materials/Paint.rbxm"
+   },
+   "Plaster": {
+    "$path": "maps/Materials/Plaster.rbxm"
+   },
+   "Brick": {
+    "$path": "maps/Materials/Brick.rbxm"
+   },
+   "Concrete": {
+    "$path": "maps/Materials/Concrete.rbxm"
+   },
+   "Lino": {
+    "$path": "maps/Materials/Lino.rbxm"
+   },
+   "WallTile": {
+    "$path": "maps/Materials/WallTile.rbxm"
+   },
+   "Panels": {
+    "$path": "maps/Materials/Panels.rbxm"
+   },
+   "Steel": {
+    "$path": "maps/Materials/Steel.rbxm"
+   },
+   "FloorTile": {
+    "$path": "maps/Materials/FloorTile.rbxm"
    }
   },
   "ReplicatedStorage": {

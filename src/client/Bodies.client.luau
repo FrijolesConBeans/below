@@ -105,6 +105,10 @@ local function draw(player: Player, root: BasePart, humanoid: Humanoid, dt: numb
 	if o.gunName ~= name then
 		if o.gun then o.gun:Destroy() end
 		o.gun, o.gunName = if name then Rigs.gun(name, workspace) else nil, name
+		if player == me and o.gun and o.gun.PrimaryPart then -- a faint light of your own, so your hands and gun never turn into a black shape
+			local l = Instance.new("PointLight")
+			l.Range, l.Brightness, l.Color, l.Shadows, l.Parent = 4, 0.45, Color3.fromRGB(226, 232, 224), false, o.gun.PrimaryPart
+		end
 	end
 	local g = if name then Arms.guns[name] else nil
 	local v = root.AssemblyLinearVelocity

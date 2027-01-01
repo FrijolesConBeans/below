@@ -153,9 +153,13 @@ function Pose.step(m: Man, o: Stance, base: CFrame, dt: number): { [string]: CFr
 	if not still and m.lie < 0.5 then
 		local hold = m.hold
 		if o.armed then
-			reach("UpperArmR", "LowerArmR", HAND, hold * Vector3.new(0.04, -0.11, 0.18), right * 0.55 - Y)
 			local front = o.front
-			reach("UpperArmL", "LowerArmL", HAND, hold * (if front then Vector3.new(-0.07, -0.05, -math.min(1.1, front)) else Vector3.new(-0.13, -0.18, 0.11)), -right * 0.55 - Y)
+			reach("UpperArmR", "LowerArmR", HAND, hold * (if front then Vector3.new(0.22, -0.45, 0.45) else Vector3.new(0.04, -0.11, 0.18)), right * 0.55 - Y)
+			reach("UpperArmL", "LowerArmL", HAND, hold * (if front then Vector3.new(0.1, -0.16, -math.min(1.1, front)) else Vector3.new(-0.13, -0.18, 0.11)), -right * 0.55 - Y)
+			if front then -- long guns: one hand behind the grip, the other palm up under the barrel
+				set("LowerArmR", world.LowerArmR * CFrame.Angles(0, -0.8, 0))
+				set("LowerArmL", world.LowerArmL * CFrame.Angles(0, -1.3, 0))
+			end
 		end
 	end
 	local out: { [string]: CFrame } = {}

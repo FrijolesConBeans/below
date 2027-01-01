@@ -49,6 +49,14 @@ def run_tests(where, version):
     got = (task.get("output", {}).get("results") or [{}])[0]; failed, notes = got.get("failed") or [], got.get("notes") or []
     say(f"Cloud tests on a real Roblox server: {got.get('passed', 0)} passed, {len(failed)} failed" + "".join(f"\n- {f}" for f in failed) + ("\n\nNotes:" + "".join(f"\n- {n}" for n in notes) if notes else ""))
     if failed or not got.get("passed"): done(1)
+def moderation():
+    """Says which uploads Roblox hasn't approved. Those don't show or play yet. Never stops anything."""
+    waiting = []
+    for name, i in json.loads((root / "assets.json").read_text()).items():
+        try: state = call("GET", f"/assets/v1/assets/{i}").get("moderationResult", {}).get("moderationState", "unknown")
+        except Refused as e: state = str(e.code)
+        if "APPROVED" not in state.upper(): waiting.append(f"{name}: {state}")
+    say("Roblox has approved every upload" if not waiting else "**Uploads not approved yet:**" + "".join(f"\n- {w}" for w in waiting))
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""; where = PLACES.get(what)
     if what not in ("test", "production"): sys.exit(__doc__)
@@ -61,4 +69,5 @@ if __name__ == "__main__":
             say(f"Saved version {version} on {where['name']}"); run_tests(where, version)
         publish(where)
     except Refused as e: say(f"**Roblox said no:** `{re.sub(r'[A-Za-z0-9+/=]{60,}', '(hidden)', str(e))}`"); done(1)
+    moderation()
     say("Nobody has looked at this version yet. Someone still has to play it."); done()

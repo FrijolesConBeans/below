@@ -50,7 +50,8 @@ local function label(y: UDim, size: number): TextLabel
 	l:GetPropertyChangedSignal("TextTransparency"):Connect(function() edge.Transparency = 0.45 + 0.55 * l.TextTransparency end) -- the edge fades with the words
 	return l
 end
-local note, state = label(UDim.new(0.16, 0), 20), label(UDim.new(0.7, 0), 20)
+local note, state = label(UDim.new(0.2, 0), 20), label(UDim.new(0.7, 0), 20)
+note.Size = UDim2.new(0.5, 0, 0, 78) -- clear of the rounds in the corner
 
 local function bar(y: number): (Frame, Frame)
 	local back = make("Frame", gui, {

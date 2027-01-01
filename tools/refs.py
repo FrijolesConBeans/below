@@ -6,7 +6,7 @@ errors = 0
 def bad(s):
     global errors; errors += 1; print("ERROR", s)
 known = {str(v) for v in json.loads((root / "assets.json").read_text()).values()}
-for f in sorted((root / "src").rglob("*.luau")):
+for f in [*sorted((root / "src").rglob("*.luau")), root / "default.project.json"]:
     for n, line in enumerate(f.read_text().splitlines(), 1):
         where = f"{f.relative_to(root)}:{n}"
         for i in re.findall(r"rbxassetid://(\d+)", line):

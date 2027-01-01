@@ -2,6 +2,7 @@
 -- maps/source + models/kit.rbxm  ->  maps/Lobby.rbxm, maps/Clinic.rbxm, maps/Kit.rbxm
 local fs, luau, roblox = require("@lune/fs"), require("@lune/luau"), require("@lune/roblox")
 local I, CF, V3, C3, U2, E = roblox.Instance, roblox.CFrame, roblox.Vector3, roblox.Color3, roblox.UDim2, roblox.Enum
+local dress = require("./tools/dress")
 local ROUND = CF.Angles(0, math.pi, 0) -- Roblox turns every uploaded model round. This turns it back
 local raw = roblox.deserializeModel(fs.readFile("models/kit.rbxm"))[1]
 local GUNS = { "pistol", "revolver", "compact", "smg", "double", "rifle", "drum", "lmg" }
@@ -75,6 +76,7 @@ local function plate(name, size, cf, colour, parent)
 	return b
 end
 
+dress.materials()
 for _, n in { "Lobby", "Clinic" } do
 	local m = roblox.deserializeModel(fs.readFile("maps/source/BELOW_" .. n .. ".rbxmx"))[1]
 	m.Name = n
@@ -116,13 +118,25 @@ for _, n in { "Lobby", "Clinic" } do
 			d.CanCollide, d.CanQuery, d.CastShadow, d.Transparency = false, false, false, 1
 		end
 	end
-	for _, d in m.Lamps:GetDescendants() do
-		if d.ClassName == "PointLight" then
-			d.Brightness *= (if n == "Lobby" then 0.3 else 0.22)
-		end
-	end -- the exported lamps are far too strong here
-	for _, d in m.Walls:GetChildren() do
-		if d.Material == E.Material.Marble then d.Material = E.Material.Concrete end
+	if n == "Clinic" then
+		for _, d in m.Lamps:GetDescendants() do
+			if d.ClassName == "PointLight" then
+				d.Brightness *= 0.22
+			end
+		end -- the exported lamps are far too strong here
+		dress.surfaces(m)
+	else
+		dress.lobby(m, function(name, x, y, z, turn, solid)
+			local from = assert(pieces[name], "no model for the furniture " .. name)
+			local d, at = from:Clone(), CF.new(x, y, z) * CF.Angles(0, turn, 0)
+			d.CFrame = at * ROUND * from.CFrame
+			quiet(d, y < 1 and from.Size.Y > 1.2)
+			d.Parent = real
+			if solid then
+				local b = plate("Block", from.Size, d.CFrame, C3.new(), m.FurnitureBlocks)
+				b.CanCollide, b.Transparency, b.CastShadow = true, 1, false
+			end
+		end)
 	end
 	if n == "Clinic" then
 		prompt(m.Gates.ExitDoor, "Prompt", "Leave", "End the round", 0.4, 12)

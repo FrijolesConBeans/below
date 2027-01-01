@@ -54,6 +54,24 @@ check("all the models are in the game", function()
 		assert(bones == 22, `{n} has {bones} bones`)
 	end
 end)
+check("every surface has its pictures", function()
+	local made = game:GetService("MaterialService"):GetChildren()
+	assert(#made == 9, `{#made} surfaces`)
+	for _, v in made do
+		assert(v.ColorMap ~= "" and v.NormalMap ~= "", v.Name .. " has lost its pictures")
+	end
+	for _, p in workspace.Lobby.Walls:GetChildren() do
+		assert(p.MaterialVariant ~= "", `a {p.Name} has no surface`)
+	end
+end)
+check("the lobby's tubes shine down", function()
+	local n = 0
+	for _, l in workspace.Lobby.Lamps:GetChildren() do
+		assert(l.Down:IsA("SurfaceLight") and l.Fill:IsA("PointLight"))
+		n += 1
+	end
+	assert(n == 10, `{n} tubes`)
+end)
 check("shots hit the targets and count, through the game's own code", function()
 	local Arms, Guns, Hits = require(Storage.Arms), require(Storage.Simulation.Guns), require(game:GetService("ServerScriptService").Hits)
 	local body = Instance.new("Model")
