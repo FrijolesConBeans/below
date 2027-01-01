@@ -2,11 +2,13 @@
 -- Health, going down and being helped up. Only the server decides these. Call Life.hurt and Life.raise from server scripts.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Arms = require(script.Parent.Parent.Arms)
 local Config = require(script.Parent.Parent.Config)
 
 local group = {}
 local hits: { [Player]: number }, raised: { [Player]: boolean } = {}, {} -- waiting for the next step, server only
 
+function group.full(root: BasePart): number return Config.hp * (if root:GetAttribute("Perk") == "blood" then Arms.boost.blood else 1) end
 function group.hurt(player: Player, amount: number)
 	assert(RunService:IsServer() and amount > 0, "only the server can hurt, and by more than nothing")
 	hits[player] = (hits[player] or 0) + amount
@@ -19,12 +21,17 @@ end
 function group.SimulatePlayer(player: Player, _humanoid: Humanoid, root: BasePart, _context: Instance, dt: number)
 	if not RunService:IsServer() then return end
 	local now = time()
-	local hp: number, down = (root:GetAttribute("Health") :: number?) or Config.hp, root:GetAttribute("Down") == true
+	local full = group.full(root)
+	local hp: number, down = (root:GetAttribute("Health") :: number?) or full, root:GetAttribute("Down") == true
 	local hit = hits[player]
 	hits[player] = nil
 	if down then
 		if raised[player] then
 			down, hp = false, Config.revived
+			root:SetAttribute("HurtAt", now)
+		elseif root:GetAttribute("Perk") == "wind" and now >= ((root:GetAttribute("DownUntil") :: number?) or 0) - Config.bleed + Config.windAfter then
+			down, hp = false, Config.windHealth
+			root:SetAttribute("Perk", "") -- only once
 			root:SetAttribute("HurtAt", now)
 		elseif root:GetAttribute("Helped") == true then -- bleeding stops while a friend is helping
 			root:SetAttribute("DownUntil", ((root:GetAttribute("DownUntil") :: number?) or now) + dt)
@@ -38,8 +45,8 @@ function group.SimulatePlayer(player: Player, _humanoid: Humanoid, root: BasePar
 			down = true
 			root:SetAttribute("DownUntil", now + Config.bleed)
 		end
-	elseif hp < Config.hp and now > ((root:GetAttribute("HurtAt") :: number?) or 0) + Config.healAfter then
-		hp = math.min(Config.hp, hp + Config.heal * dt)
+	elseif hp < full and now > ((root:GetAttribute("HurtAt") :: number?) or 0) + Config.healAfter then
+		hp = math.min(full, hp + Config.heal * dt)
 	end
 	raised[player] = nil
 	root:SetAttribute("Health", hp)
@@ -57,7 +64,7 @@ function group.Start()
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if not root or not humanoid or humanoid.Health <= 0 then continue end
-			local want = if root:GetAttribute("Dead") then 0 else math.max(1, (root:GetAttribute("Health") :: number?) or Config.hp) -- down is not dead
+			local want = if root:GetAttribute("Dead") then 0 else math.clamp((root:GetAttribute("Health") :: number?) or Config.hp, 1, humanoid.MaxHealth) -- down is not dead
 			if math.abs(humanoid.Health - want) > 0.5 then humanoid.Health = want end
 		end
 	end)

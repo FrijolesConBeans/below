@@ -4,7 +4,7 @@
 local fs, process, roblox = require("@lune/fs"), require("@lune/process"), require("@lune/roblox")
 local V3 = roblox.Vector3
 local NEED = { -- map = { folder path = smallest number of things in it }
-	Lobby = { ["Markers/Spawns"] = 8, ["Markers/HallGuns"] = 8, ["Markers/HallThings"] = 7, ["Lamps"] = 1, ["Zones/Rooms"] = 3, ["Walls"] = 20 },
+	Lobby = { ["Markers/Spawns"] = 8, ["Markers/HallGuns"] = 8, ["Markers/HallThings"] = 7, ["Lamps"] = 1, ["Zones/Rooms"] = 3, ["Walls"] = 20, ["Furniture"] = 60 },
 	Clinic = {
 		["Markers/Spawns"] = 8,
 		["Markers/WallGuns"] = 8,
@@ -19,7 +19,7 @@ local NEED = { -- map = { folder path = smallest number of things in it }
 		["Walls"] = 100,
 	},
 }
-local PROMPTS = { Lobby = { "StartBoard" }, Clinic = { "Gates/ExitDoor" } }
+local PROMPTS = { Lobby = { "StartBoard", "Markers/HallGuns/GunSpot" }, Clinic = { "Gates/ExitDoor" } }
 local REACH = {
 	Lobby = { "Markers/HallGuns", "Markers/HallThings" },
 	Clinic = { "Markers/WallGuns", "Markers/Perks", "Markers/MysteryBoxes", "Markers/AmmoBoxes", "Markers/Power", "Markers/UpgradeBench" },

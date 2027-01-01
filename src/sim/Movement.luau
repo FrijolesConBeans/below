@@ -1,5 +1,6 @@
 --!strict
 -- Walking, sprinting, crouching and the flashlight switch. Anything that changes lives in attributes on the body, so a correction rolls it back.
+local Arms = require(script.Parent.Parent.Arms)
 local Config = require(script.Parent.Parent.Config)
 local K = Enum.KeyCode
 local group = {}
@@ -48,7 +49,14 @@ function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePar
 		breath = math.min(Config.sprintFor, breath + dt * Config.sprintFor / Config.rest)
 		if breath >= Config.tired then worn = false end
 	end
-	humanoid.WalkSpeed = if down then Config.crawl elseif sprint then Config.sprint elseif crouch then Config.crouch else Config.walk
+	local pace = if down then Config.crawl elseif sprint then Config.sprint elseif crouch then Config.crouch else Config.walk
+	if root:GetAttribute("Perk") == "feet" and not down then
+		pace *= Arms.boost.feet
+	end
+	if root:GetAttribute("Aiming") == true and not down then
+		pace *= Config.aiming
+	end
+	humanoid.WalkSpeed = pace
 
 	root:SetAttribute("Crouch", crouch)
 	root:SetAttribute("Running", run)

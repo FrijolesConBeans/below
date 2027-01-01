@@ -40,7 +40,8 @@
     "EnableMouseLockOption": false,
     "CharacterUseJumpPower": false,
     "CharacterJumpHeight": 0,
-    "CharacterWalkSpeed": 16.2
+    "CharacterWalkSpeed": 16.2,
+    "LoadCharacterAppearance": false
    },
    "StarterPlayerScripts": {
     "View": {
@@ -48,6 +49,27 @@
     },
     "Hud": {
      "$path": "src/client/Hud.client.luau"
+    },
+    "Rigs": {
+     "$path": "src/client/Rigs.luau"
+    },
+    "Pose": {
+     "$path": "src/client/Pose.luau"
+    },
+    "Clips": {
+     "$path": "src/client/Clips.luau"
+    },
+    "Bodies": {
+     "$path": "src/client/Bodies.client.luau"
+    },
+    "Mirror": {
+     "$path": "src/client/Mirror.client.luau"
+    },
+    "Panel": {
+     "$path": "src/client/Panel.client.luau"
+    },
+    "Report": {
+     "$path": "src/client/Report.client.luau"
     }
    },
    "StarterCharacterScripts": {
@@ -105,11 +127,26 @@
    },
    "Note": {
     "$className": "RemoteEvent"
+   },
+   "Arms": {
+    "$path": "src/Arms.luau"
+   },
+   "Kit": {
+    "$path": "maps/Kit.rbxm"
+   },
+   "Choose": {
+    "$className": "RemoteEvent"
    }
   },
   "ServerScriptService": {
    "Game": {
     "$path": "src/server/Game.server.luau"
+   },
+   "Hits": {
+    "$path": "src/server/Hits.luau"
+   },
+   "Loadouts": {
+    "$path": "src/server/Loadouts.luau"
    }
   }
  }

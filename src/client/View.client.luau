@@ -1,8 +1,10 @@
 --!strict
--- What you see from: eye height, the sway of walking, and flashlights. Only reads the simulation, never changes it.
+-- What you see from: eye height, the sway of walking, aiming, the kick of a gun, and flashlights. Also tells the simulation where you look.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Arms = require(game:GetService("ReplicatedStorage").Arms)
 local Config = require(game:GetService("ReplicatedStorage").Config)
+local Rigs = require(script.Parent.Rigs)
 local me = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local eye, step = Config.eye.stand, 0
@@ -32,7 +34,6 @@ end)
 
 RunService.RenderStepped:Connect(function(dt)
 	camera = workspace.CurrentCamera
-	camera.FieldOfView = Config.view
 	for _, player in Players:GetPlayers() do
 		local c = player.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -52,10 +53,35 @@ RunService.RenderStepped:Connect(function(dt)
 			local sway = math.min(1, pace / Config.sprint) * 0.14
 			humanoid.CameraOffset =
 				Vector3.new(math.cos(step / 2) * sway * 0.6, eye - root.Size.Y / 2 - humanoid.HipHeight - 1.5 - (root.Size.Y - 2) / 2 + math.abs(math.sin(step / 2)) * sway, 0)
+			local g = Arms.guns[tostring(root:GetAttribute("Gun" .. tostring(root:GetAttribute("Slot") or 1)))]
+			Rigs.aim += ((if root:GetAttribute("Aiming") == true and g then 1 else 0) - Rigs.aim) * (1 - math.exp(-14 * dt))
+			camera.FieldOfView = Config.view / (1 + ((if g then g.zoom else 1) - 1) * Rigs.aim)
 			b.CFrame = camera.CFrame * CFrame.new(0.7, -0.7, 0) * CFrame.Angles(0, math.rad(1), 0)
 		else
 			local head = c:FindFirstChild("Head") :: BasePart?
 			b.CFrame = root.CFrame.Rotation + (head or root).Position + root.CFrame.LookVector * 0.9
 		end
 	end
+end)
+
+-- The kick: taken off before Roblox moves the camera and put back after, so it never adds up
+local CAM = Enum.RenderPriority.Camera.Value
+local applied: CFrame? = nil
+RunService:BindToRenderStep("KickOff", CAM - 2, function()
+	if applied then
+		camera.CFrame *= applied:Inverse()
+		applied = nil
+	end
+end)
+RunService:BindToRenderStep("KickOn", CAM + 3, function(dt)
+	Rigs.kick *= math.exp(-9 * dt)
+	if Rigs.kick > 0.0005 then
+		local turn = CFrame.Angles(Rigs.kick, math.sin(step + Rigs.kick * 90) * Rigs.kick * 0.25, 0)
+		camera.CFrame *= turn
+		applied = turn
+	end
+	local context = me:FindFirstChild("GameplayContext")
+	local look = context and context:FindFirstChild("LookAction")
+	local touch = look and look:FindFirstChild("Touch") :: InputBinding?
+	if touch then touch:Fire(if Rigs.open then Vector3.zero else camera.CFrame.LookVector) end
 end)

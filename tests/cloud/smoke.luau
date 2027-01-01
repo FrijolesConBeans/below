@@ -37,6 +37,47 @@ for _, name in { "Lobby", "Clinic" } do
 		end)
 	end
 end
+check("all the models are in the game", function()
+	local Arms = require(Storage.Arms)
+	for _, n in Arms.order do
+		local g = Storage.Kit.Guns:FindFirstChild(n)
+		assert(g and g.PrimaryPart and g:FindFirstChildWhichIsA("MeshPart"), "gun " .. n)
+	end
+	for _, n in Arms.men do
+		local m, bones = Storage.Kit.Men:FindFirstChild(n), 0
+		assert(m, "man " .. n)
+		for _, d in m:GetDescendants() do
+			if d:IsA("Bone") then
+				bones += 1
+			end
+		end
+		assert(bones == 22, `{n} has {bones} bones`)
+	end
+end)
+check("shots hit the targets and count, through the game's own code", function()
+	local Arms, Guns, Hits = require(Storage.Arms), require(Storage.Simulation.Guns), require(game:GetService("ServerScriptService").Hits)
+	local body = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Parent = body
+	for _, t in workspace.Lobby:GetChildren() do
+		if t.Name ~= "Target" then continue end
+		local from = t.Position + Vector3.zAxis * 30
+		table.insert(Guns.shots, { player = nil, root = root, from = from, ways = { (t.Position - from).Unit }, gun = Arms.guns.rifle, boost = 1 })
+		Hits.work({})
+		assert(t:GetAttribute("Sum") == 6, `a target at {t.Position} counted {t:GetAttribute("Sum")}`)
+		assert(t.Sign.Gui.Words.Text == "6", "the sign says " .. t.Sign.Gui.Words.Text)
+	end
+end)
+check("a man's bones move when the game moves them", function()
+	local man = Storage.Kit.Men.Worker:Clone()
+	man.Parent = workspace
+	local head = man:FindFirstChild("Head", true)
+	local before = head.TransformedWorldCFrame.Position.Y
+	man:FindFirstChild("Torso", true).Transform = CFrame.Angles(1.2, 0, 0)
+	local after = head.TransformedWorldCFrame.Position.Y
+	man:Destroy()
+	assert(before - after > 0.5, `the head went from {before} to {after}`)
+end)
 -- Roblox's own pathfinding, as a second opinion on tools/map.luau. Notes only, because it can fail for its own reasons.
 local from = workspace.Clinic.Markers.Spawns:GetChildren()[1].Position
 for _, f in { "Perks", "Power", "UpgradeBench", "WallGuns" } do

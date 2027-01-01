@@ -10,6 +10,18 @@ local enums = setmetatable({}, {
 	end,
 })
 
+local Random = {
+	new = function(seed) -- the same numbers for the same seed, which is all the game relies on
+		local n = seed % 2147483647
+		return {
+			NextNumber = function()
+				n = (n * 48271 + 11) % 2147483647
+				return n / 2147483647
+			end,
+		}
+	end,
+}
+
 local function signal()
 	local list = {}
 	return {
@@ -42,7 +54,7 @@ function M.world(opts)
 		return setmetatable({ path = path }, {
 			__index = function(_, k)
 				if k == "Parent" then return script(path:match("^(.*)/[^/]+$") or "src") end
-				return script((if path == "src/sim" and k == "Config" then "src" else path) .. "/" .. k)
+				return script((if path == "src/sim" and (k == "Config" or k == "Arms") then "src" else path) .. "/" .. k)
 			end,
 		})
 	end
@@ -55,18 +67,22 @@ function M.world(opts)
 			Vector3 = roblox.Vector3,
 			CFrame = roblox.CFrame,
 			time = function() return w.now end,
+			Random = Random,
 			script = script(path),
-			require = function(s) return load((s.path:gsub("^src/sim/Config$", "src/Config"))) end,
+			require = function(s) return load(s.path) end,
 		}
 		cache[path] = luau.load(luau.compile(fs.readFile(file)), { debugName = file, environment = env, injectGlobals = true })()
 		return cache[path]
 	end
 	w.Config, w.Life, w.Movement, w.run, w.people = load("src/Config"), load("src/sim/Life"), load("src/sim/Movement"), run, people
+	w.Arms, w.Guns = load("src/Arms"), load("src/sim/Guns")
 	if w.Life.Start then w.Life.Start() end
 
 	function w.join(name)
 		local attrs = {}
 		local root = {
+			Position = roblox.Vector3.new(0, 3, 0),
+			Size = roblox.Vector3.new(2, 2, 1),
 			CFrame = { LookVector = roblox.Vector3.new(0, 0, -1) },
 			GetAttribute = function(_, k) return attrs[k] end,
 			SetAttribute = function(_, k, v)
@@ -74,15 +90,20 @@ function M.world(opts)
 				attrs[k] = v
 			end,
 		}
-		local humanoid = { WalkSpeed = 0, Health = 100, MoveDirection = roblox.Vector3.zero }
+		local humanoid = { WalkSpeed = 0, Health = 100, MaxHealth = 100, HipHeight = 2, MoveDirection = roblox.Vector3.zero }
 		local keys = {}
 		local context = {
 			FindFirstChild = function(_, n)
-				return { GetState = function() return keys[n] == true end }
+				return {
+					GetState = function()
+						if n == "LookAction" then return keys.look or roblox.Vector3.new(0, 0, -1) end
+						return keys[n] == true
+					end,
+				}
 			end,
 		}
 		local character = { FindFirstChild = function(_, n) return if n == "HumanoidRootPart" then root else nil end, FindFirstChildOfClass = function() return humanoid end }
-		local p = { Name = name, Character = character, root = root, humanoid = humanoid, keys = keys, context = context, at = attrs }
+		local p = { Name = name, UserId = 1087179427 + #w.players, Character = character, root = root, humanoid = humanoid, keys = keys, context = context, at = attrs }
 		table.insert(w.players, p)
 		return p
 	end
@@ -92,9 +113,17 @@ function M.world(opts)
 			for _, p in w.players do
 				w.Life.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
 				w.Movement.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
+				w.Guns.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
 			end
 			run.PostSimulation.fire(w.dt)
 		end
+	end
+	-- Hands someone two guns, like Loadouts.wear does
+	function w.arm(p, one, two, endless)
+		for slot, name in { one, two } do
+			p.at["Gun" .. slot], p.at["Mag" .. slot], p.at["Spare" .. slot] = name, w.Arms.guns[name].mag, if w.Arms.endless[name] then 0 else w.Arms.guns[name].most
+		end
+		p.at.Slot, p.at.Endless = 1, endless == true
 	end
 	function w.walk(p, forward) p.humanoid.MoveDirection = roblox.Vector3.new(0, 0, -(forward or 1)) end
 	function w.press(p, key)
@@ -107,4 +136,5 @@ function M.world(opts)
 end
 
 function M.near(a, b, slack, what) assert(math.abs(a - b) <= slack, `{what}: wanted {b} (within {slack}), got {a}`) end
+M.v = roblox.Vector3.new
 return M

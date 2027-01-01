@@ -24,11 +24,16 @@ Lint can't run in a Claude cloud session (blocked download). GitHub runs it.
 |---|---|
 | `src/Config.luau` | every number |
 | `src/sim/init.luau` | the one gameplay loop, both sides (Server Authority). Rarely changes |
-| `src/sim/Movement.luau`, `Life.luau` | walking, sprint, crouch, light / health, down, rescue |
+| `src/Arms.luau` | every gun, perk and man, and where shots go |
+| `src/sim/Movement.luau`, `Life.luau`, `Guns.luau` | walking, sprint, crouch, light / health, down, rescue / firing, aiming, reloading |
 | `src/server/Game.server.luau` | host, start board, teleporting, rescue prompt, round end |
-| `src/client/View.client.luau`, `Hud.client.luau` | camera and flashlights / screen and phone buttons |
+| `src/server/Loadouts.luau`, `Hits.luau` | what everyone brings / what shots hit |
+| `src/client/View.client.luau`, `Hud.client.luau`, `Panel.client.luau` | camera, kick, flashlights / screen and phone buttons / shop and dressing table |
+| `src/client/Bodies.client.luau`, `Pose.luau`, `Mirror.client.luau` | draws the men and guns / where every bone goes (pure maths) / the mirror |
+| `src/client/Clips.luau` | made by `tools/clips.py`. Never open |
 | `default.project.json` | how files become the place, plus Lighting and Workspace settings |
-| `build.luau`, `maps/` | makes the maps. Never open `maps/source`: huge |
+| `build.luau`, `maps/` | makes the maps and the kit of models. Never open `maps/source`: huge |
+| `models/` | his models. A new .glb pushed here is **uploaded to his account for good** by `models.yml`: ask first |
 | `tests/logic`, `tests/cloud` | rules tested here / on a real Roblox server |
 | `tools/` | `ci.py` all checks, `map.luau` maps, `refs.py` references and keys, `cloud.py` talks to Roblox |
 | `places.json` | which Roblox places are the test one and the real one |

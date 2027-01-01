@@ -6,7 +6,9 @@ local UserInputService = game:GetService("UserInputService")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local Storage = game:GetService("ReplicatedStorage")
+local Arms = require(Storage.Arms)
 local Config = require(Storage.Config)
+local Rigs = require(script.Parent.Rigs)
 local me = Players.LocalPlayer
 local WHITE, RED, FONT = Color3.fromRGB(244, 245, 242), Color3.fromRGB(255, 115, 102), Font.fromEnum(Enum.Font.Gotham)
 
@@ -78,39 +80,82 @@ Storage.Note.OnClientEvent:Connect(function(text: string, fade: boolean?)
 	end)
 end)
 
--- Phone buttons, placed around the corner where the right thumb rests
+-- Rounds, bottom right
+local rounds = make("TextLabel", gui, {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -20, 1, -16),
+	Size = UDim2.fromOffset(260, 30),
+	BackgroundTransparency = 1,
+	TextColor3 = WHITE,
+	FontFace = FONT,
+	TextSize = 24,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Text = "",
+})
+make("UIStroke", rounds, { Thickness = 1, Transparency = 0.45 })
+local dot = make("Frame", veil, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(4, 4),
+	BackgroundColor3 = WHITE,
+	BackgroundTransparency = 0.25,
+	BorderSizePixel = 0,
+})
+make("UICorner", dot, { CornerRadius = UDim.new(1, 0) })
+
+-- Phone buttons, placed around the corner where the right thumb rests. Fire lets your thumb keep turning the view.
 local pads =
-	make("Frame", gui, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(170, 170), BackgroundTransparency = 1, Visible = false })
-for i, b in { { "Run", "SprintToggleAction", 100, 100 }, { "Crouch", "CrouchAction", 22, 112 }, { "Light", "LightAction", 108, 22 } } do
-	local k = make("TextButton", pads, {
+	make("Frame", gui, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 210), BackgroundTransparency = 1, Visible = false })
+for _, b in
+	{
+		{ "Fire", "FireAction", 150, 88, 92 },
+		{ "Aim", "AimAction", 168, 10, 62 },
+		{ "Run", "SprintToggleAction", 82, 66, 58 },
+		{ "Reload", "ReloadAction", 76, 138, 58 },
+		{ "Swap", "SwapAction", 98, 0, 52 },
+		{ "Crouch", "CrouchAction", 6, 148, 56 },
+		{ "Light", "LightAction", 14, 82, 52 },
+	}
+do
+	local size = b[5] :: number
+	local k = make("Frame", pads, {
 		Position = UDim2.fromOffset(b[3] :: number, b[4] :: number),
-		Size = if i == 1 then UDim2.fromOffset(70, 70) else UDim2.fromOffset(58, 58),
+		Size = UDim2.fromOffset(size, size),
 		BackgroundColor3 = Color3.fromRGB(16, 18, 17),
 		BackgroundTransparency = 0.45,
-		TextColor3 = WHITE,
-		FontFace = FONT,
-		TextSize = 14,
-		Text = b[1],
-		AutoButtonColor = false,
+		Active = b[1] ~= "Fire",
 	})
+	make("TextLabel", k, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextColor3 = WHITE, FontFace = FONT, TextSize = 13, Text = b[1] })
 	make("UICorner", k, { CornerRadius = UDim.new(0.5, 0) })
 	make("UIStroke", k, { Color = WHITE, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	local toggled = false
 	local function fire(on: boolean)
 		local context = me:FindFirstChild("GameplayContext")
 		local touch = context and (context :: any)[b[2]].Touch
 		if touch then touch:Fire(on) end
 		k.BackgroundTransparency = if on then 0.15 else 0.45
 	end
-	k.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then fire(true) end
-	end)
-	k.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then fire(false) end
+	k.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType ~= Enum.UserInputType.Touch then return end
+		if b[1] == "Aim" then -- tap to aim, tap again to stop
+			toggled = not toggled
+			fire(toggled)
+			return
+		end
+		fire(true)
+		local c: RBXScriptConnection
+		c = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+			if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+				c:Disconnect()
+				fire(false)
+			end
+		end)
 	end)
 end
 local function device(): Enum.PreferredInput
 	local kind = UserInputService.PreferredInput
-	pads.Visible = kind == Enum.PreferredInput.Touch
+	pads.Visible = kind == Enum.PreferredInput.Touch and not Rigs.open
+	rounds.Position = if kind == Enum.PreferredInput.Touch then UDim2.new(1, -20, 0, 44) else UDim2.new(1, -20, 1, -16) -- out from under the thumb
 	return kind
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function() device() end)
@@ -128,6 +173,7 @@ end
 local told = false
 task.spawn(function()
 	while task.wait(0.3) do
+		device()
 		hostOnly() -- repeated, because far parts come and go
 		if not told and me.Character then
 			told = true
@@ -135,9 +181,9 @@ task.spawn(function()
 			task.wait(1)
 			if note.TextTransparency == 1 then
 				note.Text = if kind == Enum.PreferredInput.Touch
-					then "Run, Crouch and Light are on the right"
-					elseif kind == Enum.PreferredInput.Gamepad then "Left stick click runs, B crouches, right stick click is your flashlight"
-					else "Shift runs, C crouches, F is your flashlight"
+					then "Drag the right side to look. Your guns and moves are on the right"
+					elseif kind == Enum.PreferredInput.Gamepad then "Left stick click runs, B crouches, X reloads, Y switches guns, right stick click is your flashlight"
+					else "Shift runs, C crouches, R reloads, Q switches guns, F is your flashlight"
 				note.TextTransparency = 0
 				task.delay(7, function()
 					if asked == 0 then TweenService:Create(note, TweenInfo.new(0.6), { TextTransparency = 1 }):Play() end
@@ -151,17 +197,29 @@ RunService.RenderStepped:Connect(function()
 	local c = me.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
 	if not root then
-		hpBack.Visible, airBack.Visible = false, false
+		hpBack.Visible, airBack.Visible, rounds.Visible, dot.Visible = false, false, false, false
 		state.TextTransparency = 1
 		return
 	end
 	local life: number, breath: number, down =
 		(root:GetAttribute("Health") :: number?) or Config.hp, (root:GetAttribute("Breath") :: number?) or Config.sprintFor, root:GetAttribute("Down") == true
-	hpBack.Visible, airBack.Visible = life < Config.hp, breath < Config.sprintFor - 0.05 and not down
-	hp.Size, hp.BackgroundColor3 = UDim2.fromScale(life / Config.hp, 1), if life < 40 then RED else WHITE
+	local full = Config.hp * (if root:GetAttribute("Perk") == "blood" then Arms.boost.blood else 1)
+	hpBack.Visible, airBack.Visible = life < full, breath < Config.sprintFor - 0.05 and not down
+	hp.Size, hp.BackgroundColor3 = UDim2.fromScale(math.min(1, life / full), 1), if life < 40 then RED else WHITE
 	air.Size, air.BackgroundTransparency = UDim2.fromScale(breath / Config.sprintFor, 1), if root:GetAttribute("Worn") then 0.6 else 0
 	hurt.BackgroundTransparency = if down then 0.72 else 1 - math.max(0, 0.4 - life / Config.hp) * 0.5
 	state.TextTransparency = if down then 0 else 1
+	local slot = tostring(root:GetAttribute("Slot") or 1)
+	local name = root:GetAttribute("Gun" .. slot) :: string?
+	local g = if name then Arms.guns[name] else nil
+	rounds.Visible = g ~= nil and not down and not Rigs.open
+	dot.Visible = g ~= nil and not down and not Rigs.open and Rigs.aim < 0.5
+	if g and name then
+		local endless = root:GetAttribute("Endless") == true or Arms.endless[name] == true
+		rounds.Text = if ((root:GetAttribute("ReloadAt") :: number?) or 0) > 0
+			then "Reloading"
+			else `{root:GetAttribute("Mag" .. slot) or g.mag} / {if endless then "∞" else root:GetAttribute("Spare" .. slot) or 0}`
+	end
 	if down then
 		state.Text = if root:GetAttribute("Helped")
 			then "Hold on. They're helping you"

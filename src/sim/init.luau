@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CONTEXT = "GameplayContext"
-local GROUPS: { any } = { require(script.Life), require(script.Movement) }
+local GROUPS: { any } = { require(script.Life), require(script.Movement), require(script.Guns) }
 local module = {}
 
 local function ensureInput(player: Player)
@@ -16,7 +16,7 @@ local function ensureInput(player: Player)
 	for _, group in GROUPS do
 		for _, spec in group.Actions or {} do
 			local action = Instance.new("InputAction")
-			action.Name, action.Type = spec.Name, Enum.InputActionType.Bool
+			action.Name, action.Type = spec.Name, spec.Type or Enum.InputActionType.Bool
 			for _, key in spec.Keys do
 				local b = Instance.new("InputBinding")
 				b.KeyCode, b.Parent = key, action
