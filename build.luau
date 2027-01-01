@@ -134,6 +134,7 @@ for _, n in { "Lobby", "Clinic" } do
 		for _, p in m.Markers.Spawns:GetChildren() do
 			local l = I.new("SpawnLocation")
 			l.Name, l.Anchored, l.CanCollide, l.Transparency, l.Size, l.Neutral, l.Duration = "Spawn", true, false, 1, V3.new(3, 0.2, 3), true, 0
+			l.CanQuery = false -- shots and checks go straight through
 			l.CFrame, l.Parent = p.CFrame * CF.new(0, -0.62, 0), m
 		end
 		-- Every gun lies on the long counter, on its side
