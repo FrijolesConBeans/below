@@ -8,7 +8,7 @@ Every push to `main` is built and published to Roblox by `.github/workflows/publ
 - **Maps:** `build.luau` turns `maps/source` into `maps/*.rbxm`. Change the script, not the results.
 - **Check:** `lune run tools/check.luau`, then `lune run build.luau` and `rojo build -o BELOW.rbxl`.
 
-Changes made in Studio are overwritten by the next push, so change the files here instead.
+Close BELOW in Studio before pushing: Roblox refuses updates while it is open there. Changes made in Studio are overwritten by the next push, so change the files here instead.
 
 ## Stage 1: Zombies
 - [x] Part 1: lobby, walking, running, crouching, flashlight, going down and getting helped up, start board
