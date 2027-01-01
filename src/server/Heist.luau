@@ -114,10 +114,10 @@ local function scatter(things: { Bags.Thing }, at: Vector3)
 end
 
 local SOUND = { door = "rbxassetid://101652269954954", creak = "rbxassetid://111690628515428", latch = "rbxassetid://118834746288727", knock = "rbxassetid://96079699326123" }
-local function ring(name: string, from: BasePart, volume: number, pitch: number)
+local function ring(name: string, source: BasePart, volume: number, pitch: number)
 	local s = Instance.new("Sound")
 	s.SoundId, s.Volume, s.PlaybackSpeed, s.RollOffMode, s.RollOffMinDistance, s.RollOffMaxDistance = (SOUND :: any)[name], volume, pitch, Enum.RollOffMode.InverseTapered, 8, 140
-	s.Parent = from
+	s.Parent = source
 	s:Play()
 	task.delay(6, function() s:Destroy() end)
 end
