@@ -217,6 +217,9 @@
    "Choose": {
     "$className": "RemoteEvent"
    },
+   "Result": {
+    "$className": "RemoteEvent"
+   },
    "Hack": {
     "$className": "RemoteEvent"
    },
@@ -225,6 +228,9 @@
    },
    "Loot": {
     "$path": "src/Loot.luau"
+   },
+   "Progress": {
+    "$path": "src/Progress.luau"
    },
    "Puzzles": {
     "$path": "src/Puzzles.luau"
@@ -244,6 +250,9 @@
    },
    "Bags": {
     "$path": "src/server/Bags.luau"
+   },
+   "Saves": {
+    "$path": "src/server/Saves.luau"
    },
    "Game": {
     "$path": "src/server/Game.server.luau"

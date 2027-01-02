@@ -13,14 +13,19 @@ local Hits = require(script.Parent.Hits)
 local Hunter = require(script.Parent.Hunter)
 local Life = require(Storage.Simulation.Life)
 local Loot = require(Storage.Loot)
+local Progress = require(Storage.Progress)
 local Puzzles = require(Storage.Puzzles)
 local State, Note, Hack = Storage.State, Storage.Note, Storage.Hack
 local M, AWAY = 3.6, Vector3.new(-1500, 0, 0)
 local map = workspace.Hospital
 local plan = HttpService:JSONDecode(ServerStorage.Things.HospitalPlan.Value)
 local LOUD = { pistol = 38, revolver = 52, compact = 40, smg = 42, double = 58, rifle = 54, drum = 58, lmg = 62 } -- metres a shot is heard
-local HACK, JAM, LOCKDOWN, LONGEST = 45, 5, 90, 1500
-local Heist = { running = false, left = nil :: ((Player, number) -> ())? } -- left: somebody got out with this much
+local HACK, JAM, LOCKDOWN, LONGEST = 45, 5, 90, 900
+local Heist = {
+	running = false,
+	pack = nil :: ((Player) -> { string })?, -- what somebody brings. Called once, when they go in
+	done = nil :: ((Player, Progress.Result) -> ())?, -- it's over for somebody: they got out, or they didn't
+}
 
 local function place(s: { number }): Vector3 return Vector3.new(s[1], s[2], s[3]) * M + AWAY end
 local function spots(list: { { number } }): { Loot.Spot }
@@ -51,6 +56,8 @@ local hiding: { [number]: Player } = {}
 local healing: { [Player]: { what: string, at: number } } = {}
 local stepAt: { [Player]: number } = {}
 local seenAt: { [Player]: number } = {}
+local solved: { [Player]: number } = {}
+local warned = 0
 
 local function body(p: Player): (BasePart?, Humanoid?)
 	local c = p.Character
@@ -254,6 +261,7 @@ Hack.OnServerEvent:Connect(function(player, answer: unknown)
 	if not Puzzles.check(c.seed, answer) then return jam(c) end
 	look(c, "done")
 	Hack:FireClient(player, nil)
+	solved[player] = (solved[player] or 0) + 1
 	local done, need = State:GetAttribute("Done") :: number + 1, State:GetAttribute("Need") :: number
 	State:SetAttribute("Done", done)
 	if done >= need then
@@ -341,8 +349,14 @@ for _, child in map.Markers.Hides:GetChildren() do
 	end)
 end
 
--- ---- healing, and leaving things behind
+-- ---- healing, leaving things behind, and guns out of the bag
 local verbs: { [string]: (Player, unknown) -> () } = {
+	hold = function(p, at)
+		local root = body(p)
+		if not root or not able(p, root.Position, 1) or root:GetAttribute("Hidden") then return end
+		local why = Bags.hold(p, at)
+		if why then Note:FireClient(p, why) end
+	end,
 	drop = function(p, at)
 		local root, humanoid = body(p)
 		if not root or not humanoid or not able(p, root.Position, 1) or root:GetAttribute("Hidden") then return end
@@ -488,7 +502,23 @@ Hits.heard = function(player, g)
 end
 
 -- ---- the round
+local function result(p: Player, got: boolean)
+	local r = {
+		out = got,
+		worth = if got then Bags.value(p) else 0,
+		haul = if got then Bags.haul(p) else {},
+		solved = solved[p] or 0,
+		team = (State:GetAttribute("Done") :: number?) or 0,
+		seconds = os.clock() - began,
+	}
+	if Heist.done then Heist.done(p, r) end
+end
 function Heist.stop()
+	if Heist.running then
+		for p in inside do
+			result(p, false)
+		end
+	end
 	Heist.running = false
 	for _, c in computers do
 		if c.user then Hack:FireClient(c.user, nil) end
@@ -501,6 +531,7 @@ function Heist.stop()
 	table.clear(computers)
 	table.clear(hiding)
 	table.clear(healing)
+	table.clear(solved)
 	folder:ClearAllChildren()
 	beast = nil
 	if flesh then
@@ -517,7 +548,7 @@ function Heist.begin(players: { Player }, level: string, seed: number?)
 	local function rnd(): number return r:NextNumber() end
 	for _, p in players do
 		inside[p] = true
-		Bags.begin(p)
+		Bags.begin(p, if Heist.pack then Heist.pack(p) else nil)
 	end
 	local n = math.clamp(#players, 1, #Loot.need)
 	for i, d in doors do
@@ -549,6 +580,8 @@ function Heist.begin(players: { Player }, level: string, seed: number?)
 	State:SetAttribute("Vault", vault)
 	State:SetAttribute("Monster", "")
 	State:SetAttribute("Left", nil)
+	State:SetAttribute("Ends", workspace:GetServerTimeNow() + LONGEST)
+	warned = 0
 	health, shield = 100 + 50 * (n - 1), 40 + 20 * (n - 1)
 	fullShield, began = shield, os.clock()
 	beast = Hunter.new(Heist.world(), place(plan.monster), level, nil, r:NextInteger(1, 1e9))
@@ -568,10 +601,11 @@ function Heist.died(p: Player)
 	local things = Bags.empty(p)
 	if root and humanoid then scatter(things, feet(root, humanoid)) end
 	inside[p] = nil
+	result(p, false)
 end
 function Heist.gone(p: Player)
 	if inside[p] then Heist.died(p) end
-	from[p], healing[p], stepAt[p], seenAt[p], asked[p] = nil, nil, nil, nil, nil
+	from[p], healing[p], stepAt[p], seenAt[p], asked[p], solved[p] = nil, nil, nil, nil, nil, nil
 end
 Heist.beast = function(): Hunter.Hunter? return beast end
 Heist.state = function(): (number, string, string, number) return health, exits, vault, #computers end
@@ -628,11 +662,10 @@ function Heist.step(dt: number)
 		if exits == "open" and root:GetAttribute("Down") ~= true then
 			for _, a in map.Zones.Exits:GetChildren() do
 				if inArea(a :: BasePart, root.Position) then
-					local worth = Bags.value(p)
 					stop(p)
-					Bags.clear(p)
 					inside[p] = nil
-					if Heist.left then Heist.left(p, worth) end
+					result(p, true)
+					Bags.clear(p)
 					break
 				end
 			end
@@ -653,6 +686,11 @@ function Heist.step(dt: number)
 			end
 			State:SetAttribute("Vault", vault)
 		end
+	end
+	local time = LONGEST - (now - began)
+	if exits ~= "sealed" and health > 0 and ((warned == 0 and time < 300) or (warned == 1 and time < 60)) then
+		warned += 1
+		tell(if warned == 1 then "5 minutes left before it seals the exits" else "1 minute left before it seals the exits")
 	end
 	if exits ~= "sealed" and health > 0 and now - began > LONGEST then
 		exits, sealedAt = "sealed", now

@@ -207,7 +207,7 @@ for _, n in { "Lobby", "Clinic", "Hospital" } do
 			end
 			g.Parent = m
 		end
-		prompt(things.shop, "ShopPrompt", "Choose", "Guns and perk", 0, 10)
+		prompt(things.shop, "ShopPrompt", "Open", "Shop", 0, 10)
 		prompt(things.table, "TablePrompt", "Change", "Who you are", 0, 9)
 		local glass = things.mirror.CFrame
 		plate("MirrorFrame", V3.new(8.9, 8.9, 0.1), glass * CF.new(0, 0, 0.02), C3.fromRGB(52, 42, 32), m)

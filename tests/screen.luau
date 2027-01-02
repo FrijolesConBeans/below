@@ -35,9 +35,13 @@ function M.signal()
 			}
 		end,
 		Once = function(_, f) table.insert(list, f) end,
-		fire = function(...)
+		fire = function(...) -- a handler may wait, like in Roblox
 			for _, f in table.clone(list) do
-				f(...)
+				if M.spawn then
+					M.spawn(f, ...)
+				else
+					f(...)
+				end
 			end
 		end,
 	}
@@ -112,6 +116,7 @@ function M.thing(class, props)
 			end
 			return c
 		end,
+		GetServerTimeNow = function() return M.time or 0 end,
 		Play = function() end,
 		Stop = function() end,
 		FireServer = function(_, ...) table.insert(M.sent, { self.Name, ... }) end,
@@ -169,7 +174,7 @@ local function around(more)
 	return e
 end
 function M.device()
-	M.sent = {}
+	M.sent, M.spawn = {}, nil
 	local w = { now = 0, waits = {} }
 	local steps = {}
 	local run, input =
@@ -184,14 +189,15 @@ function M.device()
 	cam.CFrame = roblox.CFrame.new(0, 6, 0)
 	local gui = M.thing("PlayerGui", { Name = "PlayerGui" })
 	gui.Parent = me
-	for _, n in { "Hack", "Do", "Note", "Choose" } do
+	for _, n in { "Hack", "Do", "Note", "Choose", "Result" } do
 		M.thing("RemoteEvent", { Name = n }).Parent = storage
 	end
 	M.thing("Configuration", { Name = "State" }).Parent = storage
-	for _, n in { "Loot", "Puzzles", "Arms" } do
+	for _, n in { "Loot", "Puzzles", "Arms", "Progress" } do
 		M.thing("ModuleScript", { Name = n }).Parent = storage
 	end
 	w.me, w.world, w.storage, w.run, w.input, w.cam = me, world, storage, run, input, cam
+	w.prompts = { Enabled = true, PromptTriggered = M.signal() }
 	local services = {
 		Players = { LocalPlayer = me, GetPlayers = function() return { me } end, PlayerRemoving = M.signal() },
 		RunService = run,
@@ -199,7 +205,7 @@ function M.device()
 		GuiService = {},
 		ReplicatedStorage = storage,
 		SoundService = M.thing("SoundService"),
-		ProximityPromptService = { Enabled = true },
+		ProximityPromptService = w.prompts,
 	}
 	local rigs = { open = false, aim = 0, kick = 0 }
 	w.rigs = rigs
@@ -210,6 +216,7 @@ function M.device()
 		assert(ok, more)
 		if coroutine.status(t) ~= "dead" then table.insert(co, { t, w.now + (more or 0) }) end
 	end
+	M.spawn = spawn
 	local env = around({
 		game = { GetService = function(_, n) return assert(services[n], "no service " .. n) end },
 		workspace = setmetatable({ CurrentCamera = cam, Raycast = function(_, from, way) return w.ray and w.ray(from, way) end }, { __index = function(_, k) return world[k] end }),

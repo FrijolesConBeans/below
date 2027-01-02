@@ -1,11 +1,14 @@
 --!strict
--- Two menus in the lobby: pick two guns and a perk at the shop, pick who you are at the dressing table. The server checks every choice.
+-- Menus in the lobby: the shop (buy, sell and pick what to bring to a heist, or two free guns and a perk for zombies), the dressing table,
+-- and how the last heist went. The server checks every choice.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local Prompts = game:GetService("ProximityPromptService")
 local UserInputService = game:GetService("UserInputService")
 local Storage = game:GetService("ReplicatedStorage")
 local Arms = require(Storage.Arms)
+local Loot = require(Storage.Loot)
+local Progress = require(Storage.Progress)
 local Rigs = require(script.Parent.Rigs)
 local me = Players.LocalPlayer
 local WHITE, FONT = Color3.fromRGB(244, 245, 242), Font.fromEnum(Enum.Font.Gotham)
@@ -63,6 +66,50 @@ make("UIListLayout", list, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrde
 type Item = { key: string, top: string, under: string? }
 local redraw: { () -> () } = {}
 local opened = 0
+local function words(text: string, size: number?, faint: boolean?)
+	make("TextLabel", list, {
+		LayoutOrder = #list:GetChildren(),
+		Size = UDim2.new(1, -8, 0, (size or 15) + 8),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		TextTransparency = if faint then 0.25 else 0,
+		FontFace = FONT,
+		TextSize = size or 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = text,
+	})
+end
+type Button = { text: string, color: Color3?, off: boolean?, press: (TextButton) -> () }
+local function line(text: string, buttons: { Button })
+	local f = make("Frame", list, { LayoutOrder = #list:GetChildren(), Size = UDim2.new(1, -8, 0, 44), BackgroundColor3 = PLAIN, BorderSizePixel = 0 })
+	make("TextLabel", f, {
+		Position = UDim2.fromOffset(12, 0),
+		Size = UDim2.new(1, -24 - #buttons * 126, 1, 0),
+		BackgroundTransparency = 1,
+		TextColor3 = WHITE,
+		FontFace = FONT,
+		TextSize = 15,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = text,
+	})
+	for i, b in buttons do
+		local t = make("TextButton", f, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -6 - (#buttons - i) * 126, 0.5, 0),
+			Size = UDim2.fromOffset(120, 34),
+			BackgroundColor3 = b.color or Color3.fromRGB(58, 66, 62),
+			BorderSizePixel = 0,
+			TextColor3 = WHITE,
+			TextTransparency = if b.off then 0.5 else 0,
+			FontFace = FONT,
+			TextSize = 14,
+			Text = b.text,
+		})
+		t.Activated:Connect(function() b.press(t) end)
+	end
+end
 local function section(name: string, across: number, tall: number, items: { Item }, picked: (string) -> boolean, pick: (string) -> ())
 	local n = #list:GetChildren()
 	make("TextLabel", list, {
@@ -101,20 +148,25 @@ local function paint()
 end
 me.AttributeChanged:Connect(paint)
 
-local function show(name: string, fill: () -> ())
+local filling: (() -> ())? = nil
+local function refill()
 	for _, c in list:GetChildren() do
 		if c:IsA("GuiObject") then c:Destroy() end
 	end
 	table.clear(redraw)
-	title.Text = name
-	fill()
+	if filling then filling() end
 	paint()
+end
+local function show(name: string, fill: () -> ())
+	title.Text, filling = name, fill
+	refill()
 	gui.Enabled, Rigs.open = true, true
 	opened = os.clock()
 	UserInputService.MouseIconEnabled = true
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then GuiService.SelectedObject = close end
 end
 local function hide()
+	if not gui.Enabled then return end
 	gui.Enabled, Rigs.open = false, false
 	GuiService.SelectedObject = nil
 end
@@ -122,7 +174,9 @@ close.Activated:Connect(hide)
 UserInputService.InputBegan:Connect(function(input)
 	if gui.Enabled and os.clock() - opened > 0.4 and (input.KeyCode == Enum.KeyCode.ButtonB or input.KeyCode == Enum.KeyCode.E) then hide() end
 end)
-Storage.State:GetAttributeChangedSignal("Phase"):Connect(hide)
+Storage.State:GetAttributeChangedSignal("Phase"):Connect(function()
+	if Storage.State:GetAttribute("Phase") == "round" then hide() end
+end)
 
 local function guns()
 	local items: { Item } = {}
@@ -160,9 +214,98 @@ local function men()
 		function(k) Storage.Choose:FireServer("Man", k) end
 	)
 end
+
+-- ---- the shop
+local function called(kind: string): string return if Arms.guns[kind] then Arms.guns[kind].name else Loot.vests[kind].name end
+local function size(kind: string): string
+	local n = Loot.guns[kind]
+	return if n then `   {n} {if n == 1 then "slot" else "slots"}` else `   stops {Loot.vests[kind].armor}`
+end
+local function number(name: string): number return (me:GetAttribute(name) :: number?) or 0 end
+local sure: string? = nil -- selling asks once more
+local function shop()
+	local rank, money, nextOne = number("Rank"), number("Money"), number("Next")
+	words(`Rank {rank}   ${money}` .. (if nextOne > 0 then `   {number("Into")} of {nextOne} to the next rank` else "   Top rank"), 17)
+	if me:GetAttribute("Loaded") == false then words("Your save is still loading", 14, true) end
+	local bring = "," .. ((me:GetAttribute("Bring") :: string?) or "") .. ","
+	words("Yours. Bring up to two guns and a vest. If you don't get out, they're gone", 15, true)
+	local any = false
+	for kind, n in ((me:GetAttribute("Stash") :: string?) or ""):gmatch("([%w]+):(%d+)") do
+		any = true
+		local picked = bring:find("," .. kind .. ",", 1, true) ~= nil
+		line(`{called(kind)}{if tonumber(n) == 1 then "" else ` x{n}`}{size(kind)}`, {
+			{ text = if picked then "Bringing" else "Bring", color = if picked then PICKED else nil, press = function() Storage.Choose:FireServer("Bring", kind) end },
+			{
+				text = `Sell ${Progress.sells(kind)}`,
+				press = function(b)
+					if sure == kind then
+						sure = nil
+						Storage.Choose:FireServer("Sell", kind)
+					else
+						sure, b.Text = kind, "Tap again to sell"
+					end
+				end,
+			},
+		})
+	end
+	if not any then words("Nothing yet. Guns and vests you get out with end up here") end
+	words("For sale", 15, true)
+	for _, i in Progress.shop do
+		local locked, poor = rank < i.rank, money < i.price
+		line(`{called(i.kind)}{size(i.kind)}`, {
+			{ text = if locked then `Rank {i.rank}` else `Buy ${i.price}`, off = locked or poor, press = function() Storage.Choose:FireServer("Buy", i.kind) end },
+		})
+	end
+end
+-- Something was bought, sold or picked: draw it again, without losing your place
+local queued = false
+for _, what in { "Money", "Stash", "Bring", "Rank", "Loaded" } do
+	me:GetAttributeChangedSignal(what):Connect(function()
+		if filling ~= shop or not gui.Enabled or queued then return end
+		queued = true
+		task.delay(0.05, function()
+			queued = false
+			if filling ~= shop or not gui.Enabled then return end
+			local at = list.CanvasPosition
+			sure = nil
+			refill()
+			list.CanvasPosition = at
+		end)
+	end)
+end
+
+-- ---- how it went
+Storage.Result.OnClientEvent:Connect(function(r: any)
+	task.wait(1.4) -- after the screen fades back in
+	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+	if gui.Enabled or (root and root:GetAttribute("Heist")) then return end -- already in the next one
+	show(if r.out then "You got out" else "You didn't make it", function()
+		if r.out then
+			words(`${r.worth} in loot`, 20)
+			for _, kind in r.haul do
+				words(`Kept: {called(kind)}`)
+			end
+			if r.sum.sold > 0 then words(`Your stash is full, so {r.sum.sold} {if r.sum.sold == 1 then "was" else "were"} sold`) end
+		else
+			words("Everything you carried is gone. Your money, rank and stash are safe", 17)
+		end
+		words(`Computers: you fixed {r.solved}, the team {r.team}`)
+		words(`+{r.sum.earned} toward your rank`, 17)
+		if r.sum.rank > r.sum.was then
+			words(`Rank {r.sum.rank}!`, 24)
+			for _, kind in r.sum.unlocked do
+				words(`New in the shop: {called(kind)}`)
+			end
+		end
+	end)
+end)
 Prompts.PromptTriggered:Connect(function(prompt)
 	if prompt.Name == "ShopPrompt" then
-		show("Your guns and perk", guns)
+		if Storage.State:GetAttribute("Mode") == "heist" then
+			show("Shop", shop)
+		else
+			show("Your guns and perk", guns)
+		end
 	elseif prompt.Name == "TablePrompt" then
 		show("Dressing table", men)
 	end

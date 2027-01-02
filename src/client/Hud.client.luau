@@ -94,6 +94,17 @@ local rounds = make("TextLabel", gui, {
 	Text = "",
 })
 make("UIStroke", rounds, { Thickness = 1, Transparency = 0.45 })
+local purse = make("TextLabel", gui, {
+	Position = UDim2.fromOffset(20, 50),
+	Size = UDim2.fromOffset(330, 24),
+	BackgroundTransparency = 1,
+	TextColor3 = WHITE,
+	FontFace = FONT,
+	TextSize = 17,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "",
+})
+make("UIStroke", purse, { Thickness = 1, Transparency = 0.45 })
 local dot = make("Frame", veil, {
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
@@ -217,6 +228,8 @@ end)
 RunService.RenderStepped:Connect(function()
 	local c = me.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
+	purse.Visible = root ~= nil and root:GetAttribute("Heist") ~= true and not Rigs.open and me:GetAttribute("Money") ~= nil
+	if purse.Visible then purse.Text = `Rank {me:GetAttribute("Rank") or 1}   ${me:GetAttribute("Money")}` end
 	if not root then
 		hpBack.Visible, airBack.Visible, rounds.Visible, dot.Visible = false, false, false, false
 		state.TextTransparency = 1

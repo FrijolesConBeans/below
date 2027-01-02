@@ -201,7 +201,7 @@ return {
 		State:SetAttribute("Need", 3)
 		State:SetAttribute("Done", 1)
 		root:SetAttribute("Heist", true)
-		player:SetAttribute("Bag", "watch,tv")
+		player:SetAttribute("Bag", "watch,tv,lmg")
 		player:SetAttribute("Cards", "green,black")
 		player:SetAttribute("Slots", 6)
 		player:SetAttribute("Value", 1225)
@@ -219,9 +219,11 @@ return {
 		assert(w.rigs.open, "the bag didn't open")
 		named(buttons(gui), "Leave behind", 2).Activated.fire()
 		assert(S.sent[1][2] == "drop" and S.sent[1][3] == 2, "it dropped the wrong thing")
+		named(buttons(gui), "Use this one").Activated.fire()
+		assert(S.sent[2][2] == "hold" and S.sent[2][3] == 3, "it took the wrong gun")
 		named(buttons(gui), "Done").Activated.fire()
 		named(buttons(gui), "Heal").Activated.fire()
-		assert(S.sent[2][2] == "heal")
+		assert(S.sent[3][2] == "heal")
 		root:SetAttribute("Healing", 2)
 		root:SetAttribute("Hidden", 4)
 		w.step(1)
@@ -232,5 +234,58 @@ return {
 		State:SetAttribute("Phase", "lobby")
 		w.step(0.5)
 		assert(not gui.Enabled and not player.PlayerGui.Locker.Enabled, "still showing in the lobby")
+	end,
+	["the shop buys, asks before selling, picks gear, and keeps up; then the results screen shows"] = function()
+		local w = S.device()
+		local player, State = w.me, w.storage.State
+		State:SetAttribute("Mode", "heist")
+		for k, v in { Money = 7000, Rank = 10, Into = 40, Next = 970, Loaded = true, Stash = "smg:2,vest1:1", Bring = "smg" } do
+			player:SetAttribute(k, v)
+		end
+		w.load("Panel")
+		local gui = player.PlayerGui.Panel
+		w.prompts.PromptTriggered.fire({ Name = "ShopPrompt" })
+		assert(gui.Enabled and w.rigs.open, "the shop didn't open")
+		local function sent(n, what, kind)
+			local m = S.sent[n]
+			assert(m and m[1] == "Choose" and m[2] == what and m[3] == kind, `wanted {what} {kind}, sent {m and m[2]} {m and m[3]}`)
+		end
+		named(buttons(gui), "Bringing").Activated.fire()
+		sent(1, "Bring", "smg")
+		named(buttons(gui), "Buy $6000").Activated.fire()
+		sent(2, "Buy", "rifle")
+		named(buttons(gui), "Rank 18") -- the heavy LMG says what it takes
+		local sell = named(buttons(gui), "Sell $1000")
+		sell.Activated.fire()
+		assert(#S.sent == 2 and sell.Text == "Tap again to sell", "it sold without asking")
+		sell.Activated.fire()
+		sent(3, "Sell", "smg")
+		player:SetAttribute("Money", 1000)
+		player:SetAttribute("Stash", "smg:1,rifle:1,vest1:1")
+		w.step(0.3)
+		assert(#buttons(gui) == 1 + 3 * 2 + 11, `{#buttons(gui)} buttons`)
+		named(buttons(gui), "Done").Activated.fire()
+		assert(not gui.Enabled and not w.rigs.open)
+		for _, r in
+			{
+				{ out = true, worth = 6200, haul = { "lmg", "vest2" }, solved = 2, team = 3, sum = { rank = 3, was = 1, earned = 595, sold = 1, unlocked = { "compact", "smg" } } },
+				{ out = false, worth = 0, haul = {}, solved = 0, team = 1, sum = { rank = 3, was = 3, earned = 55, sold = 0, unlocked = {} } },
+			}
+		do
+			w.storage.Result.OnClientEvent.fire(r)
+			w.step(2)
+			assert(gui.Enabled, "no results")
+			local text = ""
+			for _, d in gui:GetDescendants() do
+				if d:IsA("TextLabel") then
+					text ..= d.Text .. "|"
+				end
+			end
+			for _, want in if r.out then { "You got out", "$6200", "Kept: Heavy LMG", "Kept: Vest", "+595", "Rank 3!", "Compact SMG" } else { "You didn't make it", "are safe" } do
+				assert(text:find(want, 1, true), `no "{want}" in {text}`)
+			end
+			named(buttons(gui), "Done").Activated.fire()
+		end
+		State:SetAttribute("Phase", "lobby")
 	end,
 }

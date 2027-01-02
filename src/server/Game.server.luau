@@ -8,6 +8,7 @@ local Heist = require(script.Parent.Heist)
 local Hits = require(script.Parent.Hits)
 local Life = require(Storage.Simulation.Life)
 local Loadouts = require(script.Parent.Loadouts)
+local Saves = require(script.Parent.Saves)
 local State, Note = Storage.State, Storage.Note
 local Lobby, Clinic, Hospital = workspace.Lobby, workspace.Clinic, workspace.Hospital
 
@@ -81,10 +82,15 @@ local function start()
 	State:SetAttribute("Phase", "round")
 	draw()
 	local heist = State:GetAttribute("Mode") == "heist"
+	local going: { Player } = {}
+	for _, p in joined do
+		local root, humanoid = body(p)
+		if root and humanoid and humanoid.Health > 0 then table.insert(going, p) end
+	end
 	local spots: { Instance } = (if heist then Hospital else Clinic).Markers.Spawns:GetChildren()
-	if heist then Heist.begin(table.clone(joined), State:GetAttribute("Level") :: string) end
+	if heist then Heist.begin(going, State:GetAttribute("Level") :: string) end
 	local waits = 0
-	for i, p in table.clone(joined) do
+	for i, p in going do
 		inside[p] = true
 		Note:FireClient(p, if heist then `Get {State:GetAttribute("Need")} computers working, then get out` else "The clinic", true)
 		waits += 1
@@ -113,14 +119,17 @@ for _, b in { { Lobby.ModeBoard, "Mode" }, { Lobby.LevelBoard, "Level" } } do
 		draw()
 	end)
 end
--- Out of the building with everything they carry
-local banked: { [Player]: number } = {}
-Heist.left = function(player: Player, worth: number)
-	inside[player] = nil
-	banked[player] = (banked[player] or 0) :: number + worth
-	player:SetAttribute("Banked", banked[player])
-	Note:FireClient(player, `You got out with ${worth}. ${banked[player]} in all`, true)
-	task.spawn(function() player:LoadCharacterAsync() end)
+-- It's over for somebody: save it, and show them what it was worth once they're back in the lobby
+local results: { [Player]: any } = {}
+Heist.pack = Saves.pack
+Heist.done = function(player, r)
+	local sum = Saves.finish(player, r)
+	if sum and player.Parent then results[player] = { out = r.out, worth = r.worth, haul = r.haul, solved = r.solved, team = r.team, sum = sum } end
+	if r.out then
+		inside[player] = nil
+		Note:FireClient(player, "You got out", true)
+		task.spawn(function() player:LoadCharacterAsync() end)
+	end
 end
 Clinic.Gates.ExitDoor.Prompt.Triggered:Connect(function(player)
 	if player == joined[1] and not busy and near(player, Clinic.Gates.ExitDoor, 20) then toLobby("Back in the lobby") end
@@ -138,7 +147,12 @@ Storage.Choose.OnServerEvent:Connect(function(player, what: unknown, pick: unkno
 	local now = os.clock()
 	if inside[player] or now - (last[player] or 0) < 0.08 then return end
 	last[player] = now
-	Loadouts.choose(player, what, pick)
+	if (what == "Buy" or what == "Sell" or what == "Bring") and typeof(pick) == "string" then
+		local why = Saves.shop(player, what :: string, pick)
+		if why then Note:FireClient(player, why) end
+	else
+		Loadouts.choose(player, what, pick)
+	end
 end)
 RunService.PostSimulation:Connect(function() Hits.work(inside) end)
 
@@ -202,12 +216,17 @@ local function connected(player: Player)
 	table.insert(joined, player)
 	Loadouts.join(player)
 	rehost()
+	task.spawn(Saves.join, player, function(text) Note:FireClient(player, text) end)
 	player.CharacterAdded:Connect(function(character)
 		task.spawn(rescuable, player, character)
 		plain(character)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		character:WaitForChild("HumanoidRootPart")
 		Loadouts.wear(player, true)
+		if results[player] then
+			Storage.Result:FireClient(player, results[player])
+			results[player] = nil
+		end
 		humanoid.Died:Connect(function()
 			Heist.died(player)
 			inside[player] = nil
@@ -235,9 +254,12 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	local i = table.find(joined, player)
 	if i then table.remove(joined, i) end
-	inside[player], last[player], banked[player] = nil, nil, nil
+	Heist.gone(player) -- before saving: leaving in the middle counts as not getting out
+	inside[player], last[player], results[player] = nil, nil, nil
 	rehost()
+	Saves.leave(player)
 end)
+Saves.start()
 
 -- Studio only: a red pad by the first spawn that takes health, until there are monsters to do it
 if RunService:IsStudio() then

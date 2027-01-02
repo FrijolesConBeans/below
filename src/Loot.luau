@@ -54,6 +54,9 @@ Loot.ammo = {
 } :: { [string]: { name: string, box: number, most: number } }
 Loot.feeds = { pistol = "light", revolver = "magnum", compact = "smg", smg = "smg", double = "shell", rifle = "rifle", drum = "rifle", lmg = "rifle" } :: { [string]: string }
 
+-- Room a gun takes in the bag. The two in your hands take none (Gus's sizes: LMG 4, assault 3, SMG 2, pistol 1)
+Loot.guns = { pistol = 1, revolver = 1, compact = 2, smg = 2, double = 3, rifle = 3, drum = 4, lmg = 4 } :: { [string]: number }
+
 local COMMON = { watch = 18, phone = 14, chain = 10, ring = 4, laptop = 5, bar = 2, papers = 2 }
 local BULK = { "radio", "typewriter", "projector", "tv", "microscope", "cooler", "monitor", "painting", "lockbox", "bust", "clock", "cash" } -- cheapest first
 
@@ -66,6 +69,8 @@ function Loot.name(kind: string): string
 	if Loot.vests[kind] then return Loot.vests[kind].name end
 	return ({ bandage = "Bandage", medkit = "Medkit", lockpick = "Lockpick" } :: { [string]: string })[kind] or kind
 end
+
+function Loot.slots(kind: string): number return if Loot.valuables[kind] then Loot.valuables[kind].slots else Loot.guns[kind] or 0 end
 
 function Loot.round(small: { Spot }, big: { Spot }, rnd: () -> number, humans: number): { Laid }
 	local out: { Laid } = {}

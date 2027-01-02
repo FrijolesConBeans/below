@@ -241,6 +241,67 @@ check("the round ends cleanly", function()
 	Heist.stop()
 	assert(#workspace.Loot:GetChildren() == 0 and not workspace:FindFirstChild("Beast"))
 end)
+-- ---- what people carry and keep, with a pretend person
+local Bags, Saves, Progress = require(game:GetService("ServerScriptService").Bags), require(game:GetService("ServerScriptService").Saves), require(Storage.Progress)
+local function pretend()
+	local root, attrs = Instance.new("Part"), {}
+	return {
+		root = root,
+		at = attrs,
+		Parent = workspace,
+		Character = { FindFirstChild = function() return root end },
+		SetAttribute = function(_, k, v) attrs[k] = v end,
+	}
+end
+check("guns fill your hands first, then the bag at 4, 3, 2 and 1, and trade when it's full", function()
+	local p = pretend()
+	Bags.begin(p)
+	assert(not p.root:GetAttribute("Gun1") and #Bags.haul(p) == 0, "started with a gun")
+	assert(Bags.take(p, { kind = "pistol" }) and Bags.take(p, { kind = "smg" }))
+	assert(p.at.Slots == 0 and p.root:GetAttribute("Gun1") == "pistol" and p.root:GetAttribute("Gun2") == "smg", "your hands should take no room")
+	for i, want in { { "lmg", 4 }, { "rifle", 7 }, { "compact", 9 }, { "pistol", 10 } } do
+		assert(Bags.take(p, { kind = want[1], n = i }))
+		assert(p.at.Slots == want[2], `{want[1]}: {p.at.Slots} slots`)
+	end
+	local _, _, back = Bags.take(p, { kind = "drum" })
+	assert(back and back.kind == "smg" and p.root:GetAttribute("Gun2") == "drum" and p.at.Slots == 10, "a full bag should trade with your hands")
+	assert(Bags.hold(p, 3) ~= nil, "a 4 slot gun went where a 2 slot gun was")
+	assert(Bags.drop(p, 2).kind == "rifle" and p.at.Slots == 7)
+	assert(Bags.hold(p, 1) == nil and p.root:GetAttribute("Gun2") == "lmg" and p.root:GetAttribute("Mag2") == 1 and p.at.Slots == 7, "swapping with the bag went wrong")
+	assert(Bags.take(p, { kind = "watch" }) and p.at.Value == 75 and p.at.Slots == 8)
+	assert(#Bags.haul(p) == 5, `{#Bags.haul(p)} guns to keep`)
+	assert(#Bags.empty(p) == 5 + 1 + 4, "not everything fell out")
+end)
+check("you go in with what you brought", function()
+	local p = pretend()
+	Bags.begin(p, { "rifle", "vest2", "pistol" })
+	assert(p.root:GetAttribute("Gun1") == "rifle" and p.root:GetAttribute("Mag1") == 20 and p.root:GetAttribute("Spare1") == 30)
+	assert(p.root:GetAttribute("Gun2") == "pistol" and p.at.Vest == 30 and p.root:GetAttribute("Slot") == 1)
+	local haul = Bags.haul(p)
+	assert(#haul == 3 and table.find(haul, "vest2"))
+	Bags.clear(p)
+end)
+-- Real storage, under a name no player can have
+do
+	local key = "test-" .. game:GetService("HttpService"):GenerateGUID(false)
+	local there, why = pcall(Saves.read, key, "one")
+	if not there then
+		table.insert(results.failed, "saving: Roblox's storage didn't answer: " .. tostring(why))
+	else
+		check("saves come back the same, and two servers can't both hold one", function()
+			local p = Progress.fresh()
+			p.money, p.xp, p.stash, p.out = 4200, 900, { smg = 2 }, { "rifle" }
+			assert(Saves.write(key, "one", p, false), "couldn't save")
+			assert(Saves.read(key, "two") == nil, "a second server got it while the first had it")
+			assert(not Saves.write(key, "two", Progress.fresh(), false), "a second server wrote over it")
+			p.money = 5000
+			assert(Saves.write(key, "one", p, true), "couldn't save on the way out")
+			local got = Saves.read(key, "two")
+			assert(got and got.money == 5000 and got.xp == 900 and got.stash.smg == 2 and got.out[1] == "rifle", "it came back different")
+		end)
+		pcall(function() game:GetService("DataStoreService"):GetDataStore("Players1"):RemoveAsync(key) end)
+	end
+end
 -- Roblox's own pathfinding, as a second opinion on tools/map.luau. Notes only, because it can fail for its own reasons.
 local from = workspace.Clinic.Markers.Spawns:GetChildren()[1].Position
 for _, f in { "Perks", "Power", "UpgradeBench", "WallGuns" } do

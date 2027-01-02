@@ -6,6 +6,7 @@ local Prompts = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Storage = game:GetService("ReplicatedStorage")
+local Arms = require(Storage.Arms)
 local Loot = require(Storage.Loot)
 local Rigs = require(script.Parent.Rigs)
 local me, State = Players.LocalPlayer, Storage.State
@@ -162,11 +163,11 @@ local list = make("ScrollingFrame", sheet, {
 	ZIndex = 6,
 })
 make("UIListLayout", list, { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder })
-local function row(i: number, words: string, button: string?, press: (() -> ())?)
+local function row(i: number, words: string, buttons: { { any } }?)
 	local f = make("Frame", list, { LayoutOrder = i, Size = UDim2.new(1, -8, 0, 42), BackgroundColor3 = PLAIN, BorderSizePixel = 0, ZIndex = 6 })
 	make("TextLabel", f, {
 		Position = UDim2.fromOffset(12, 0),
-		Size = UDim2.new(1, -150, 1, 0),
+		Size = UDim2.new(1, -24 - (if buttons then #buttons else 0) * 118, 1, 0),
 		BackgroundTransparency = 1,
 		TextColor3 = WHITE,
 		FontFace = FONT,
@@ -176,20 +177,20 @@ local function row(i: number, words: string, button: string?, press: (() -> ())?
 		Text = words,
 		ZIndex = 7,
 	})
-	if button and press then
+	for n, each in buttons or {} do
 		local b = make("TextButton", f, {
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -6, 0.5, 0),
-			Size = UDim2.fromOffset(124, 32),
+			Position = UDim2.new(1, -6 - (#(buttons or {}) - n) * 118, 0.5, 0),
+			Size = UDim2.fromOffset(112, 32),
 			BackgroundColor3 = Color3.fromRGB(58, 66, 62),
 			BorderSizePixel = 0,
 			TextColor3 = WHITE,
 			FontFace = FONT,
 			TextSize = 14,
-			Text = button,
+			Text = each[1],
 			ZIndex = 7,
 		})
-		b.Activated:Connect(press)
+		b.Activated:Connect(each[2])
 	end
 end
 local function fill()
@@ -201,10 +202,16 @@ local function fill()
 	local n = 0
 	for kind in bag:gmatch("[^,]+") do
 		n += 1
-		local at, v = n, Loot.valuables[kind]
-		row(n, `{v.name}   ${v.value}   {v.slots} {if v.slots == 1 then "slot" else "slots"}`, "Leave behind", function() Storage.Do:FireServer("drop", at) end)
+		local at, v, slots = n, Loot.valuables[kind], Loot.slots(kind)
+		local size = `{slots} {if slots == 1 then "slot" else "slots"}`
+		local leave = { "Leave behind", function() Storage.Do:FireServer("drop", at) end }
+		if v then
+			row(n, `{v.name}   ${v.value}   {size}`, { leave })
+		else
+			row(n, `{Arms.guns[kind].name}   {size}`, { { "Use this one", function() Storage.Do:FireServer("hold", at) end }, leave })
+		end
 	end
-	if n == 0 then row(1, "Nothing worth stealing yet") end
+	if n == 0 then row(1, "Empty. Loot goes here, and guns once your hands are full") end
 end
 local function open(yes: boolean)
 	if yes and (Rigs.open or not gui.Enabled) then return end
@@ -282,6 +289,10 @@ RunService.RenderStepped:Connect(function()
 		then `Kill it. {left or 0} seconds left`
 		elseif exits == "open" then (if left then `The vault shuts in {left}` else "Get to an exit")
 		else `{done} of {need} computers working`
+	local ends = math.max(0, math.floor(((State:GetAttribute("Ends") :: number?) or 0) - workspace:GetServerTimeNow()))
+	if exits ~= "sealed" and not left then
+		job.Text ..= string.format("   %d:%02d", ends // 60, ends % 60)
+	end
 	purse.Text = `Bag {me:GetAttribute("Slots") or 0}/{Loot.bag}   ${me:GetAttribute("Value") or 0}`
 	local l = { `Bandages {me:GetAttribute("bandage") or 0}` }
 	if ((me:GetAttribute("medkit") :: number?) or 0) > 0 then table.insert(l, "Medkit") end
