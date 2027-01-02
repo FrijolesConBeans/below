@@ -105,6 +105,14 @@ local dot = make("Frame", veil, {
 make("UICorner", dot, { CornerRadius = UDim.new(1, 0) })
 
 -- Phone buttons, placed around the corner where the right thumb rests. Fire lets your thumb keep turning the view.
+local armed, prompts = false, {} :: { ProximityPrompt }
+local Prompts = game:GetService("ProximityPromptService")
+Prompts.PromptShown:Connect(function(p) table.insert(prompts, p) end)
+Prompts.PromptHidden:Connect(function(p)
+	local i = table.find(prompts, p)
+	if i then table.remove(prompts, i) end
+end)
+local pad: { [string]: Frame } = {}
 local pads =
 	make("Frame", gui, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 210), BackgroundTransparency = 1, Visible = false })
 for _, b in
@@ -129,8 +137,20 @@ do
 	make("TextLabel", k, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextColor3 = WHITE, FontFace = FONT, TextSize = 13, Text = b[1] })
 	make("UICorner", k, { CornerRadius = UDim.new(0.5, 0) })
 	make("UIStroke", k, { Color = WHITE, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	pad[b[1] :: string] = k
 	local toggled = false
+	local using: ProximityPrompt? = nil
 	local function fire(on: boolean)
+		if using and not on then
+			using:InputHoldEnd()
+			using = nil
+			return
+		end
+		if b[1] == "Fire" and not armed then -- empty hands: this is the Use button
+			using = if on then prompts[#prompts] else nil
+			if using then using:InputHoldBegin() end
+			return
+		end
 		local context = me:FindFirstChild("GameplayContext")
 		local touch = context and (context :: any)[b[2]].Touch
 		if touch then touch:Fire(on) end
@@ -214,6 +234,11 @@ RunService.RenderStepped:Connect(function()
 	local name = root:GetAttribute("Gun" .. slot) :: string?
 	local g = if name then Arms.guns[name] else nil
 	rounds.Visible = g ~= nil and not down and not Rigs.open
+	armed = g ~= nil and not root:GetAttribute("Hidden")
+	local two = armed and root:GetAttribute("Gun1") ~= nil and root:GetAttribute("Gun2") ~= nil
+	pad.Aim.Visible, pad.Reload.Visible, pad.Swap.Visible = armed, armed, two;
+	(pad.Fire :: any).TextLabel.Text = if armed then "Fire" else "Use"
+	if not armed then pad.Fire.BackgroundTransparency = if #prompts > 0 then 0.2 else 0.75 end -- lights up when there's something to use
 	dot.Visible = g ~= nil and not down and not Rigs.open and Rigs.aim < 0.5
 	if g and name then
 		local endless = root:GetAttribute("Endless") == true or (Arms.endless[name] == true and root:GetAttribute("Heist") ~= true)

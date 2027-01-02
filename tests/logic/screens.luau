@@ -165,7 +165,11 @@ return {
 		wall = 0.5
 		w.step(0.5)
 		assert(w.world.Flashlight.CFrame.Z > -0.5, "the light is inside the wall")
-		assert(bright() < full * 0.6, "blinding against a wall")
+		assert(bright() > full * 0.95, "it goes dim when you look at something close")
+		for _, l in w.world.Flashlight:GetChildren() do
+			assert(l.Shadows, "a light without shadows shines through walls")
+		end
+		assert(w.world.Bounce.CFrame.LookVector.Z > 0.99, "the bounce shines into the wall, not back from it")
 		root:SetAttribute("Light", false)
 		w.step(1)
 		assert(bright() == 0 and not bounce().Enabled, "it stays on")

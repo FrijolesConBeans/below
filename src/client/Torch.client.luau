@@ -5,20 +5,19 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local me = Players.LocalPlayer
 local WARM = Color3.fromRGB(255, 240, 214)
--- angle, brightness, reach, and if it casts shadows. Only one does: phones drop shadows when there are several, and that flickers
-local MINE = { { 15, 2.2, 110, false }, { 30, 1.5, 95, false }, { 56, 1.5, 70, true }, { 105, 0.28, 34, false } }
-local THEIRS = { { 24, 1.6, 90, false }, { 56, 1.5, 60, true } }
+-- angle, brightness, reach. Every one casts shadows, because one that doesn't shines straight through walls
+local MINE = { { 26, 2.4, 110 }, { 60, 2, 80 } }
+local THEIRS = { { 56, 2, 60 } }
 type Torch = {
 	part: BasePart,
 	lights: { { light: SpotLight, full: number } },
-	bounce: PointLight?,
+	bounce: SpotLight?,
 	spot: BasePart?,
 	want: boolean,
 	wantAt: number,
 	on: boolean,
 	glow: number,
 	aim: CFrame?,
-	dim: number,
 	far: number,
 }
 local torches: { [Player]: Torch } = {}
@@ -31,16 +30,16 @@ local function part(name: string): BasePart
 end
 local function make(player: Player): Torch
 	local p = part("Flashlight")
-	local t: Torch = { part = p, lights = {}, bounce = nil, spot = nil, want = false, wantAt = 0, on = false, glow = 0, aim = nil, dim = 1, far = 40 }
+	local t: Torch = { part = p, lights = {}, bounce = nil, spot = nil, want = false, wantAt = 0, on = false, glow = 0, aim = nil, far = 40 }
 	for _, v in if player == me then MINE else THEIRS do
 		local l = Instance.new("SpotLight")
-		l.Face, l.Angle, l.Range, l.Color, l.Shadows, l.Brightness, l.Enabled = Enum.NormalId.Front, v[1] :: number, v[3] :: number, WARM, v[4] :: boolean, 0, false
+		l.Face, l.Angle, l.Range, l.Color, l.Shadows, l.Brightness, l.Enabled = Enum.NormalId.Front, v[1] :: number, v[3] :: number, WARM, true, 0, false
 		l.Parent = p
 		table.insert(t.lights, { light = l, full = v[2] :: number })
 	end
 	if player == me then
-		local s, l = part("Bounce"), Instance.new("PointLight")
-		l.Shadows, l.Range, l.Brightness, l.Enabled, l.Parent = false, 18, 0, false, s
+		local s, l = part("Bounce"), Instance.new("SpotLight")
+		l.Face, l.Angle, l.Shadows, l.Range, l.Brightness, l.Enabled, l.Parent = Enum.NormalId.Front, 180, false, 18, 0, false, s
 		t.spot, t.bounce = s, l
 	end
 	torches[player] = t
@@ -94,19 +93,20 @@ RunService:BindToRenderStep("Torch", Enum.RenderPriority.Last.Value + 2, functio
 				local wall = workspace:Raycast(eye, out * 1.4, params)
 				local at = if wall then eye + out.Unit * math.max(0, wall.Distance - 0.4) else eye + out
 				t.part.CFrame = aim + at
-				-- Where it lands: that spot lights up what's around it, and up close your eyes get used to the glare
+				-- Where it lands, light comes back into the room. Only back: never through to the other side, or past what's behind you
 				local hit = workspace:Raycast(at, aim.LookVector * 90, params)
 				local far = if hit then hit.Distance else 90
 				t.far += (far - t.far) * (1 - math.exp(-12 * dt))
-				t.dim = math.clamp(0.3 + t.far / 26, 0.35, 1)
 				local b, s = t.bounce, t.spot
 				if b and s then
 					b.Enabled = hit ~= nil and far < 60
 					if hit then
-						s.CFrame = CFrame.new(hit.Position + hit.Normal * 2.5)
+						local n = hit.Normal
+						s.CFrame = CFrame.lookAlong(hit.Position + n * 0.3, n, if math.abs(n.Y) > 0.9 then Vector3.zAxis else Vector3.yAxis)
+						local back = workspace:Raycast(hit.Position + n * 0.3, n * 26, params)
 						b.Color = b.Color:Lerp(hit.Instance.Color:Lerp(WARM, 0.5), 1 - math.exp(-10 * dt))
-						b.Brightness = 0.55 * t.glow * math.clamp(1 - far / 60, 0, 1) * math.clamp(far / 8, 0.3, 1)
-						b.Range = math.clamp(8 + far * 0.5, 8, 26)
+						b.Brightness = 0.7 * t.glow * math.clamp(1 - t.far / 60, 0, 1)
+						b.Range = if back then back.Distance + 1 else 26
 					end
 				end
 			else
@@ -120,7 +120,7 @@ RunService:BindToRenderStep("Torch", Enum.RenderPriority.Last.Value + 2, functio
 		end
 		for _, l in t.lights do
 			l.light.Enabled = t.glow > 0
-			l.light.Brightness = l.full * t.glow * t.dim
+			l.light.Brightness = l.full * t.glow
 		end
 		if t.bounce and t.glow == 0 then t.bounce.Enabled = false end
 	end

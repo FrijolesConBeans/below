@@ -50,13 +50,13 @@ def run_tests(where, version):
     say(f"Cloud tests on a real Roblox server: {got.get('passed', 0)} passed, {len(failed)} failed" + "".join(f"\n- {f}" for f in failed) + ("\n\nNotes:" + "".join(f"\n- {n}" for n in notes) if notes else ""))
     if failed or not got.get("passed"): done(1)
 def allow_sounds(where):
-    """Sounds are private: Roblox only plays them in a game that was given permission, even the owner's own. Never stops anything."""
-    ids = [i for n, i in json.loads((root / "assets.json").read_text()).items() if n.startswith("sounds/")]
+    """Sounds and pictures are private: Roblox only gives them to a game that was given permission, even the owner's own. Never stops anything."""
+    ids = [i for n, i in json.loads((root / "assets.json").read_text()).items() if n.startswith(("sounds/", "textures/"))]
     ask = {"subjectType": "Universe", "subjectId": str(where["universe"]), "action": "Use", "requests": [{"assetId": i} for i in ids]}
     try: got = call("PATCH", "/asset-permissions-api/v1/assets/permissions", json.dumps(ask).encode())
-    except Refused as e: return say(f"**Sounds won't play yet:** the key needs `asset-permissions` with write. Roblox said `{str(e)[:300]}`")
+    except Refused as e: return say(f"**Sounds and pictures may be missing:** the key needs `asset-permissions` with write. Roblox said `{str(e)[:300]}`")
     ok, bad = len(got.get("successAssetIds") or []), got.get("errors") or []
-    say(f"Permission to play sounds: {ok} of {len(ids)}" + (f", refused `{json.dumps(bad)[:300]}`" if bad or not ok else ""))
+    say(f"Permission for sounds and pictures: {ok} of {len(ids)}" + (f", refused `{json.dumps(bad)[:300]}`" if bad or not ok else ""))
 def moderation():
     """Says which uploads Roblox hasn't approved. Those don't show or play yet. Never stops anything."""
     waiting = []
