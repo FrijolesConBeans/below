@@ -54,6 +54,7 @@ function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePar
 	if root:GetAttribute("Perk") == "feet" and not down then
 		pace *= Arms.boost.feet
 	end
+	pace *= (root:GetAttribute("Pace") :: number?) or 1
 	if root:GetAttribute("Aiming") == true and not down then
 		pace *= Config.aiming
 	end

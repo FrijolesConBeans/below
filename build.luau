@@ -183,6 +183,9 @@ for _, n in { "Lobby", "Clinic", "Hospital" } do
 			words(p, E.NormalId.Front, b[4], "Text")
 			prompt(p, "Prompt", b[3], b[4], 0, 9)
 		end
+		local work = plate("JobBoard", V3.new(7.4, 4.6, 0.3), things.map.CFrame * CF.new(11, 0, 0), C3.fromRGB(24, 40, 36), m)
+		words(work, E.NormalId.Front, "Jobs", "Text")
+		prompt(work, "Prompt", "Open", "Jobs and class", 0, 11)
 		local crew = plate("TeamBoard", V3.new(7.4, 4.6, 0.3), things.level.CFrame * CF.new(-11.5, 0, 0), C3.fromRGB(24, 40, 36), m)
 		words(crew, E.NormalId.Front, "Teams", "Text")
 		prompt(crew, "Prompt", "Open", "Teams and monsters", 0, 11)

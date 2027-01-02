@@ -258,15 +258,51 @@ local function shop()
 		})
 	end
 end
+-- ---- jobs and classes
+local function counts(name: string): { [string]: number }
+	local l = {}
+	for k, n in ((me:GetAttribute(name) :: string?) or ""):gmatch("(%w+):(%d+)") do
+		l[k] = tonumber(n) :: number
+	end
+	return l
+end
+local function work()
+	words(`Rank {number("Rank")}   ${number("Money")}`, 17)
+	words("Jobs. Three new ones at midnight, and a big one each Monday", 15, true)
+	local did = counts("Did")
+	for _, j in Progress.jobs(os.time()) do
+		local n = math.min(j.goal, did[j.id] or 0)
+		line(`{j.text}   {if n >= j.goal then "done" else `{n} of {j.goal}`}`, {
+			{ text = if n >= j.goal then "Paid" else `${j.pay}`, color = if n >= j.goal then PICKED else nil, off = n < j.goal, press = function() end },
+		})
+	end
+	words("Your class. It gets better the more you use it", 15, true)
+	local owned = counts("Classes")
+	for _, c in Progress.classes do
+		local uses = owned[c.kind]
+		local level = Progress.level(uses or 0)
+		local mine = me:GetAttribute("Class") == c.kind
+		line(`{c.name}{if uses then `   level {level}` else ""}`, {
+			{
+				text = if mine then "Your class" elseif uses then "Use" else `Buy ${c.price}`,
+				color = if mine then PICKED else nil,
+				off = not uses and number("Money") < c.price,
+				press = function() Storage.Choose:FireServer("Class", c.kind) end,
+			},
+		})
+		words(Progress.about(c.kind, level), 14, true)
+		if uses and Progress.grades[level + 1] then words(`Level {level + 1} after {Progress.grades[level + 1] - uses} more, by {c.by}`, 14, true) end
+	end
+end
 -- Something was bought, sold or picked: draw it again, without losing your place
 local queued = false
-for _, what in { "Money", "Stash", "Bring", "Rank", "Loaded" } do
+for _, what in { "Money", "Stash", "Bring", "Rank", "Loaded", "Class", "Classes", "Did" } do
 	me:GetAttributeChangedSignal(what):Connect(function()
-		if filling ~= shop or not gui.Enabled or queued then return end
+		if (filling ~= shop and filling ~= work) or not gui.Enabled or queued then return end
 		queued = true
 		task.delay(0.05, function()
 			queued = false
-			if filling ~= shop or not gui.Enabled then return end
+			if (filling ~= shop and filling ~= work) or not gui.Enabled then return end
 			local at = list.CanvasPosition
 			sure = nil
 			refill()
@@ -363,6 +399,10 @@ Storage.Result.OnClientEvent:Connect(function(r: any)
 		end
 		if not r.hunter then words(`Computers: you fixed {r.solved}, the building {r.team}`) end
 		words(`+{r.sum.earned} toward your rank`, 17)
+		for _, j in r.sum.jobs or {} do
+			words(`Job done: {j.text}. +${j.pay}`, 17)
+		end
+		if r.sum.level then words(`Your class is now level {r.sum.level}`, 17) end
 		if r.sum.rank > r.sum.was then
 			words(`Rank {r.sum.rank}!`, 24)
 			for _, kind in r.sum.unlocked do
@@ -381,6 +421,8 @@ Prompts.PromptTriggered:Connect(function(prompt)
 		end
 	elseif prompt.Parent and prompt.Parent.Name == "TeamBoard" then
 		show("Teams and monsters", crew)
+	elseif prompt.Parent and prompt.Parent.Name == "JobBoard" then
+		show("Jobs and class", work)
 	elseif prompt.Name == "TablePrompt" then
 		show("Dressing table", men)
 	end

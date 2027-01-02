@@ -255,7 +255,7 @@ function M.device()
 		},
 		RaycastParams = { new = function() return {} end },
 		TweenInfo = { new = function() return {} end },
-		os = { clock = function() return w.now end },
+		os = { clock = function() return w.now end, time = function() return 1798866000 end },
 		time = function() return w.now end,
 		Instance = { new = function(c) return M.thing(c) end },
 		script = { Parent = { Rigs = "Rigs", BeastPose = "BeastPose" } },

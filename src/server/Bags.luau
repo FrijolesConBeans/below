@@ -3,9 +3,21 @@
 local Storage = game:GetService("ReplicatedStorage")
 local Arms = require(Storage.Arms)
 local Loot = require(Storage.Loot)
+local Progress = require(Storage.Progress)
 local Bags = {}
 export type Thing = { kind: string, n: number? }
-type Bag = { list: { Thing }, slots: number, value: number, cards: { [string]: boolean }, count: { [string]: number }, pocket: { [string]: number }, vest: string, armor: number }
+type Bag = {
+	list: { Thing },
+	slots: number,
+	value: number,
+	cards: { [string]: boolean },
+	count: { [string]: number },
+	pocket: { [string]: number },
+	vest: string,
+	armor: number,
+	room: number,
+	skill: Progress.Skill,
+}
 local bags: { [Player]: Bag } = {}
 
 local function body(player: Player): BasePart? return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart? end
@@ -22,6 +34,7 @@ local function show(player: Player)
 	end
 	player:SetAttribute("Bag", if b then table.concat(kinds, ",") else nil)
 	player:SetAttribute("Slots", if b then b.slots else nil)
+	player:SetAttribute("Room", if b then b.room else nil)
 	player:SetAttribute("Value", if b then b.value else nil)
 	player:SetAttribute("Cards", if b then table.concat(cards, ",") else nil)
 	player:SetAttribute("Vest", if b then math.ceil(b.armor) else nil)
@@ -67,13 +80,26 @@ function Bags.bare(root: BasePart)
 	root:SetAttribute("Health", 100)
 end
 -- kit: what they brought from their stash. Nothing: only bandages and a medkit, and every gun has to be found
-function Bags.begin(player: Player, kit: { string }?)
-	local b: Bag = { list = {}, slots = 0, value = 0, cards = {}, count = { bandage = 3, medkit = 1, lockpick = 0 }, pocket = {}, vest = "", armor = 0 }
+function Bags.begin(player: Player, kit: { string }?, skill: Progress.Skill?)
+	local able = skill or Progress.skill("", 1)
+	local b: Bag = {
+		list = {},
+		slots = 0,
+		value = 0,
+		cards = {},
+		count = { bandage = 3 + able.bandages, medkit = 1, lockpick = able.picks },
+		pocket = {},
+		vest = "",
+		armor = 0,
+		room = Loot.bag + able.slots,
+		skill = able,
+	}
 	bags[player] = b
 	local root = body(player)
 	if root then
 		Bags.bare(root)
 		root:SetAttribute("Heist", true)
+		root:SetAttribute("Pace", able.pace)
 		local slot = 1
 		for _, k in kit or {} do
 			if Loot.vests[k] then
@@ -88,6 +114,20 @@ function Bags.begin(player: Player, kit: { string }?)
 		root:SetAttribute("Slot", 1)
 	end
 	show(player)
+end
+-- How many big and how many rare things are in there
+function Bags.prizes(player: Player): (number, number)
+	local big, rare = 0, 0
+	for _, t in if bags[player] then bags[player].list else {} do
+		local v = Loot.valuables[t.kind]
+		if v and v.big then
+			big += 1
+		end
+		if v and v.rare then
+			rare += 1
+		end
+	end
+	return big, rare
 end
 -- Guns and the vest they have on them, for the stash
 function Bags.haul(player: Player): { string }
@@ -107,6 +147,7 @@ function Bags.clear(player: Player)
 	bags[player] = nil
 	if player.Parent then show(player) end
 end
+function Bags.skill(player: Player): Progress.Skill return if bags[player] then bags[player].skill else Progress.skill("", 1) end
 function Bags.value(player: Player): number return if bags[player] then bags[player].value else 0 end
 function Bags.count(player: Player, what: string): number return if bags[player] then bags[player].count[what] or 0 else 0 end
 function Bags.use(player: Player, what: string)
@@ -163,8 +204,8 @@ function Bags.take(player: Player, thing: Thing): (boolean, string?, Thing?)
 	local sort, name = kind:match("^(%a+):(%a+)$")
 	local back: Thing? = nil
 	if v then
-		if b.slots + v.slots > Loot.bag then
-			return false, `{v.name} takes {v.slots} {if v.slots == 1 then "slot" else "slots"} and you have {Loot.bag - b.slots} free. Open your bag to leave something behind`, nil
+		if b.slots + v.slots > b.room then
+			return false, `{v.name} takes {v.slots} {if v.slots == 1 then "slot" else "slots"} and you have {b.room - b.slots} free. Open your bag to leave something behind`, nil
 		end
 		table.insert(b.list, { kind = kind })
 		b.slots += v.slots
@@ -190,12 +231,12 @@ function Bags.take(player: Player, thing: Thing): (boolean, string?, Thing?)
 		if root:GetAttribute("Gun" .. slot) and not root:GetAttribute("Gun" .. (3 - slot)) then slot = 3 - slot end
 		if not held and not root:GetAttribute("Gun" .. slot) then
 			hold(b, root, slot, kind, thing.n or g.mag)
-		elseif b.slots + Loot.guns[kind] <= Loot.bag then -- hands full: it goes in the bag
+		elseif b.slots + Loot.guns[kind] <= b.room then -- hands full: it goes in the bag
 			table.insert(b.list, { kind = kind, n = thing.n or g.mag })
 			b.slots += Loot.guns[kind]
 		elseif held then -- no room for a second one, but its rounds are welcome
 			if feed(b, root, Loot.feeds[kind], g.mag) == g.mag then
-				return false, `{g.name} takes {Loot.guns[kind]} {if Loot.guns[kind] == 1 then "slot" else "slots"} and you have {Loot.bag - b.slots} free`, nil
+				return false, `{g.name} takes {Loot.guns[kind]} {if Loot.guns[kind] == 1 then "slot" else "slots"} and you have {b.room - b.slots} free`, nil
 			end
 		else -- no room: it trades places with the one in your hands
 			back = unhand(b, root, slot)
@@ -233,7 +274,7 @@ function Bags.hold(player: Player, at: unknown): string?
 	if root:GetAttribute("Gun" .. slot) and not root:GetAttribute("Gun" .. (3 - slot)) then slot = 3 - slot end
 	local old = root:GetAttribute("Gun" .. slot) :: string?
 	local after = b.slots - Loot.guns[thing.kind] + (if old then Loot.guns[old] else 0)
-	if after > Loot.bag then return "The one in your hands is too big for your bag" end
+	if after > b.room then return "The one in your hands is too big for your bag" end
 	local back = unhand(b, root, slot)
 	hold(b, root, slot, thing.kind, thing.n or 0)
 	if back then

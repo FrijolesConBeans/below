@@ -8,6 +8,7 @@ local Heist = require(script.Parent.Heist)
 local Hits = require(script.Parent.Hits)
 local Life = require(Storage.Simulation.Life)
 local Loadouts = require(script.Parent.Loadouts)
+local Progress = require(Storage.Progress)
 local Saves = require(script.Parent.Saves)
 local Teams = require(Storage.Teams)
 local State, Note = Storage.State, Storage.Note
@@ -65,6 +66,11 @@ local function draw()
 		if i == 1 then table.insert(lines, "\nLast heist") end
 		table.insert(lines, `{Teams.names[x.team]}: ${x.worth}`)
 	end
+	local jobs = { "Jobs" }
+	for _, j in Progress.jobs(os.time()) do
+		table.insert(jobs, `{j.text}: ${j.pay}`)
+	end
+	Lobby.JobBoard.Gui.Text.Text = table.concat(jobs, "\n")
 	Lobby.TeamBoard.Gui.Text.Text = table.concat(lines, "\n")
 	text.Text = `{m[1]}\n{m[2]}\n\n{#joined} of {Config.most} here\n`
 		.. (if State:GetAttribute("Phase") ~= "lobby" then "A round is running" elseif host then `{host.DisplayName} can start` else "")
@@ -203,6 +209,7 @@ end
 -- It's over for somebody: save it, and show them what it was worth once they're back in the lobby
 local results: { [Player]: any } = {}
 Heist.pack = Saves.pack
+Heist.skill = Saves.skill
 Heist.done = function(player, r)
 	local sum = Saves.finish(player, r)
 	if sum and player.Parent then results[player] = { out = r.out, worth = r.worth, haul = r.haul, solved = r.solved, team = r.team, sum = sum } end
@@ -252,7 +259,7 @@ Storage.Choose.OnServerEvent:Connect(function(player, what: unknown, pick: unkno
 		end
 		return draw()
 	end
-	if (what == "Buy" or what == "Sell" or what == "Bring") and typeof(pick) == "string" then
+	if (what == "Buy" or what == "Sell" or what == "Bring" or what == "Class") and typeof(pick) == "string" then
 		local why = Saves.shop(player, what :: string, pick)
 		if why then Note:FireClient(player, why) end
 	else
@@ -293,7 +300,11 @@ local function rescuable(player: Player, character: Model)
 		task.delay(0.2, function() began[by] = nil end)
 	end)
 	prompt.Triggered:Connect(function(by)
-		if began[by] and os.clock() - began[by] > Config.revive - 0.3 and able(by) then Life.raise(player) end
+		if began[by] and os.clock() - began[by] > Config.revive - 0.3 and able(by) then
+			Life.raise(player)
+			local more = Heist.raised(by)
+			if more > 0 then Life.mend(player, Config.revived + more) end
+		end
 	end)
 	root:GetAttributeChangedSignal("Down"):Connect(function()
 		prompt.Enabled = root:GetAttribute("Down") == true

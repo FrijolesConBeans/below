@@ -25,6 +25,7 @@ local HACK, JAM, LOCKDOWN, LONGEST = 45, 5, 90, 900
 local Heist = {
 	running = false,
 	pack = nil :: ((Player) -> { string })?, -- what somebody brings. Called once, when they go in
+	skill = nil :: ((Player) -> Progress.Skill)?, -- what their class does
 	done = nil :: ((Player, Progress.Result) -> ())?, -- it's over for somebody: they got out, or they didn't
 	hunted = nil :: ((Player, number, number) -> ())?, -- it's over for somebody who was the monster: how many they caught, and how long they played
 }
@@ -43,7 +44,7 @@ for i, s in big do
 	floor[i] = s.at
 end
 
-type Computer = { state: string, user: Player?, seed: number, since: number, stand: Vector3, model: Model, prompt: ProximityPrompt }
+type Computer = { state: string, user: Player?, limit: number, seed: number, since: number, stand: Vector3, model: Model, prompt: ProximityPrompt }
 type DoorState = { leaf: BasePart, shut: CFrame, lock: string, open: boolean, broken: boolean, moved: number, prompt: ProximityPrompt }
 local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Loot", workspace
@@ -83,7 +84,7 @@ local hiding: { [number]: Player } = {}
 local healing: { [Player]: { what: string, at: number } } = {}
 local stepAt: { [Player]: number } = {}
 local seenAt: { [Player]: number } = {}
-local solved: { [Player]: number } = {}
+local solved: { [Player]: number }, picked: { [Player]: number }, helped: { [Player]: number } = {}, {}, {}
 local warned = 0
 
 local function body(p: Player): (BasePart?, Humanoid?)
@@ -165,7 +166,7 @@ local function ring(name: string, source: BasePart, volume: number, pitch: numbe
 end
 
 -- ---- doors
-local function swing(i: number, open: boolean, how: string)
+local function swing(i: number, open: boolean, how: string, quiet: number?)
 	local d = doors[i]
 	if how ~= "hand" then d.lock = "" end
 	if how == "break" then d.broken = true end
@@ -186,7 +187,7 @@ local function swing(i: number, open: boolean, how: string)
 		if how == "break" then 0.7 else 1
 	)
 	d.prompt.ActionText, d.prompt.ObjectText, d.prompt.Enabled = if open then "Close" else "Open", "Door", not d.broken
-	noise(d.shut.Position, if how == "break" then 45 elseif how == "card" then 9 else 8)
+	noise(d.shut.Position, (if how == "break" then 45 elseif how == "card" then 9 else 8) * (quiet or 1))
 end
 for _, child in map.Doors:GetChildren() do
 	local leaf = child :: BasePart
@@ -207,15 +208,17 @@ for _, child in map.Doors:GetChildren() do
 		end
 		if not able(player, d.shut.Position, 15) or d.broken or os.clock() - d.moved < 0.45 then return end
 		if d.open then
-			swing(i, false, "hand")
+			swing(i, false, "hand", Bags.skill(player).quiet)
 		elseif d.lock == "" then
-			swing(i, true, "hand")
+			swing(i, true, "hand", Bags.skill(player).quiet)
 		elseif Bags.opens(player, d.lock) then
-			swing(i, true, "card")
+			swing(i, true, "card", Bags.skill(player).quiet)
 		elseif Bags.count(player, "lockpick") > 0 then
-			Bags.use(player, "lockpick")
-			swing(i, true, "pick")
-			Note:FireClient(player, "You picked the lock")
+			local kept = math.random() < Bags.skill(player).keep
+			if not kept then Bags.use(player, "lockpick") end
+			swing(i, true, "pick", Bags.skill(player).quiet)
+			picked[player] = (picked[player] or 0) + 1
+			Note:FireClient(player, if kept then "You picked the lock, and the pick held" else "You picked the lock")
 		else
 			Note:FireClient(player, if d.lock == "black" then "You need the black card" else `You need the {d.lock} card or a higher one`)
 			noise(d.shut.Position, 6)
@@ -279,7 +282,7 @@ local function jam(c: Computer)
 		Hack:FireClient(p, nil)
 		Note:FireClient(p, "That was wrong. It heard you")
 	end
-	noise(c.stand, 200)
+	noise(c.stand, 200 * (if p then Bags.skill(p).hush else 1))
 end
 local function working(p: Player): Computer?
 	for _, c in computers do
@@ -324,6 +327,7 @@ local function computer(i: number)
 	local c: Computer = {
 		state = "locked",
 		user = nil,
+		limit = HACK,
 		seed = math.random(1, 1e9),
 		since = 0,
 		stand = at + face * 3.2 - Vector3.yAxis * 1.45 * M,
@@ -338,7 +342,8 @@ local function computer(i: number)
 		c.user = player
 		look(c, "busy")
 		c.user = player
-		Hack:FireClient(player, c.seed, HACK)
+		c.limit = HACK + Bags.skill(player).time
+		Hack:FireClient(player, c.seed, c.limit)
 	end)
 end
 
@@ -423,7 +428,7 @@ local verbs: { [string]: (Player, unknown) -> () } = {
 		end
 		local what = if med and (hp <= 40 or not band) then "medkit" else "bandage"
 		healing[p] = { what = what, at = os.clock() }
-		root:SetAttribute("Healing", if what == "medkit" then 6 else 2)
+		root:SetAttribute("Healing", (if what == "medkit" then 6 else 2) * Bags.skill(p).heal)
 	end,
 }
 local asked: { [Player]: number } = {}
@@ -657,6 +662,10 @@ end
 
 -- ---- the round
 local function result(p: Player, got: boolean)
+	local large, rare = 0, 0
+	if got then
+		large, rare = Bags.prizes(p)
+	end
 	local r = {
 		out = got,
 		worth = if got then Bags.value(p) else 0,
@@ -664,6 +673,10 @@ local function result(p: Player, got: boolean)
 		solved = solved[p] or 0,
 		team = (State:GetAttribute("Done") :: number?) or 0,
 		seconds = os.clock() - began,
+		big = large,
+		rare = rare,
+		picked = picked[p] or 0,
+		helped = helped[p] or 0,
 	}
 	if Heist.done then Heist.done(p, r) end
 end
@@ -689,6 +702,8 @@ function Heist.stop()
 	table.clear(hiding)
 	table.clear(healing)
 	table.clear(solved)
+	table.clear(picked)
+	table.clear(helped)
 	folder:ClearAllChildren()
 	table.clear(hitBy)
 	table.clear(fell)
@@ -705,7 +720,7 @@ function Heist.begin(players: { Player }, level: string, seed: number?, monsters
 	local function rnd(): number return r:NextNumber() end
 	for _, p in players do
 		inside[p] = true
-		Bags.begin(p, if Heist.pack then Heist.pack(p) else nil)
+		Bags.begin(p, if Heist.pack then Heist.pack(p) else nil, if Heist.skill then Heist.skill(p) else nil)
 	end
 	local n = math.clamp(#players, 1, #Loot.need)
 	for i, d in doors do
@@ -832,9 +847,15 @@ function Heist.gone(p: Player)
 		m.part:SetAttribute("Owner", nil)
 	end
 	hitBy[p], fell[p] = nil, nil
-	from[p], healing[p], stepAt[p], seenAt[p], asked[p], solved[p] = nil, nil, nil, nil, nil, nil
+	from[p], healing[p], stepAt[p], seenAt[p], asked[p], solved[p], picked[p], helped[p] = nil, nil, nil, nil, nil, nil, nil, nil
 end
 Heist.monster = monster
+-- A friend got them back on their feet. Returns how much more health that's worth
+function Heist.raised(by: Player): number
+	if not inside[by] then return 0 end
+	helped[by] = (helped[by] or 0) + 1
+	return Bags.skill(by).raise
+end
 Heist.beast = function(): Hunter.Hunter? return mons[1] and mons[1].brain end
 
 function Heist.step(dt: number)
@@ -879,7 +900,7 @@ function Heist.step(dt: number)
 		end
 		local c = working(p)
 		if c then
-			if now - c.since > HACK then
+			if now - c.since > c.limit then
 				jam(c)
 			elseif (root.Position - c.stand).Magnitude > 12 then
 				stop(p)
@@ -889,9 +910,10 @@ function Heist.step(dt: number)
 		if h then
 			if speed > 14 then
 				stop(p)
-			elseif now - h.at > (if h.what == "medkit" then 6 else 2) then
+			elseif now - h.at > (if h.what == "medkit" then 6 else 2) * Bags.skill(p).heal then
 				local hp = (root:GetAttribute("Health") :: number?) or 100
 				Bags.use(p, h.what)
+				helped[p] = (helped[p] or 0) + 1
 				Life.mend(p, if h.what == "medkit" then 100 else math.min(75, hp + 10))
 				stop(p)
 			end

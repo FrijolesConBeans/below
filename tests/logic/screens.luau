@@ -466,4 +466,30 @@ return {
 		w.step(0.2)
 		assert(drawn() == 0, "they stay after the round")
 	end,
+	["jobs and classes: shows how far you are, buys and switches"] = function()
+		local w = S.device()
+		local player = w.me
+		for k, v in { Money = 16000, Rank = 3, Class = "lock", Classes = "lock:6", Did = "out:1" } do
+			player:SetAttribute(k, v)
+		end
+		w.load("Panel")
+		local gui = player.PlayerGui.Panel
+		w.prompts.PromptTriggered.fire({ Name = "Prompt", Parent = { Name = "JobBoard" } })
+		named(buttons(gui), "Buy $15000").Activated.fire()
+		assert(S.sent[1][2] == "Class" and S.sent[1][3] == "medic")
+		player:SetAttribute("Classes", "lock:6,medic:0")
+		player:SetAttribute("Class", "medic")
+		w.step(0.3)
+		named(buttons(gui), "Use").Activated.fire()
+		assert(S.sent[2][3] == "lock")
+		local text = ""
+		for _, d in gui:GetDescendants() do
+			if d:IsA("TextLabel") then
+				text ..= d.Text .. "|"
+			end
+		end
+		for _, want in { "Lockpicker   level 2", "Level 3 after 9 more", "Medic   level 1", "friends get up with" } do
+			assert(text:find(want, 1, true), `no "{want}" in {text}`)
+		end
+	end,
 }

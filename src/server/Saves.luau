@@ -63,6 +63,17 @@ local function show(player: Player)
 	player:SetAttribute("Bring", table.concat(p.bring, ","))
 	player:SetAttribute("Stash", table.concat(stash, ","))
 	player:SetAttribute("Loaded", l.loaded)
+	Progress.renew(p, os.time())
+	local owned, did = {}, {}
+	for k, n in p.classes do
+		table.insert(owned, `{k}:{n}`)
+	end
+	for k, n in p.jobs.did do
+		table.insert(did, `{k}:{n}`)
+	end
+	player:SetAttribute("Class", p.class)
+	player:SetAttribute("Classes", table.concat(owned, ","))
+	player:SetAttribute("Did", table.concat(did, ","))
 	local board = player:FindFirstChild("leaderstats")
 	if not board then
 		board = Instance.new("Folder")
@@ -150,6 +161,9 @@ function Saves.shop(player: Player, what: string, kind: string): string?
 	if what == "Buy" then
 		local ok, no = Progress.buy(l.profile, kind)
 		if not ok then why = no end
+	elseif what == "Class" then
+		local ok, no = Progress.train(l.profile, kind)
+		if not ok then why = no end
 	elseif what == "Sell" then
 		Progress.sell(l.profile, kind)
 	elseif what == "Bring" then
@@ -165,6 +179,10 @@ function Saves.pack(player: Player): { string }
 	changed(player)
 	return kit
 end
+function Saves.skill(player: Player): Progress.Skill
+	local l = lives[player]
+	return Progress.skill(if l then l.profile.class else "lock", if l then Progress.level(l.profile.classes[l.profile.class]) else 1)
+end
 function Saves.finish(player: Player, r: Progress.Result): any
 	local l = lives[player]
 	if not l then return nil end
@@ -173,7 +191,7 @@ function Saves.finish(player: Player, r: Progress.Result): any
 		l.dirty = true
 		return nil
 	end
-	local sum = Progress.finish(l.profile, r)
+	local sum = Progress.finish(l.profile, r, os.time())
 	changed(player)
 	if player.Parent then task.spawn(save, l, false) end
 	return sum

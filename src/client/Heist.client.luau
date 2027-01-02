@@ -199,7 +199,7 @@ local function fill()
 	for _, c in list:GetChildren() do
 		if c:IsA("Frame") then c:Destroy() end
 	end
-	title.Text = `Your bag: {me:GetAttribute("Slots") or 0} of {Loot.bag} slots, ${me:GetAttribute("Value") or 0}`
+	title.Text = `Your bag: {me:GetAttribute("Slots") or 0} of {me:GetAttribute("Room") or Loot.bag} slots, ${me:GetAttribute("Value") or 0}`
 	local bag = (me:GetAttribute("Bag") :: string?) or ""
 	local n = 0
 	for kind in bag:gmatch("[^,]+") do
@@ -300,7 +300,7 @@ RunService.RenderStepped:Connect(function()
 		table.insert(made, `{Teams.names[x.team]} ${x.worth}`)
 	end
 	race.Text = table.concat(made, "   ")
-	purse.Text = `Bag {me:GetAttribute("Slots") or 0}/{Loot.bag}   ${me:GetAttribute("Value") or 0}`
+	purse.Text = `Bag {me:GetAttribute("Slots") or 0}/{me:GetAttribute("Room") or Loot.bag}   ${me:GetAttribute("Value") or 0}`
 	local l = { `Bandages {me:GetAttribute("bandage") or 0}` }
 	if ((me:GetAttribute("medkit") :: number?) or 0) > 0 then table.insert(l, "Medkit") end
 	if ((me:GetAttribute("lockpick") :: number?) or 0) > 0 then table.insert(l, `Lockpicks {me:GetAttribute("lockpick")}`) end
