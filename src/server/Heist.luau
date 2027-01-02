@@ -792,9 +792,9 @@ function Heist.den(i: number): Vector3
 	local home = place(plan.monster)
 	if not spread then
 		local list = { home }
-		for ring = 1, 3 do
+		for circle = 1, 3 do
 			for a = 0, 7 do
-				local to = home + Vector3.new(math.sin(a * math.pi / 4), 0, math.cos(a * math.pi / 4)) * ring * 4.5
+				local to = home + Vector3.new(math.sin(a * math.pi / 4), 0, math.cos(a * math.pi / 4)) * circle * 4.5
 				local ground = workspace:Raycast(to + Vector3.yAxis * 3, Vector3.yAxis * -5)
 				local clear = ground ~= nil and math.abs(ground.Position.Y - home.Y) < 0.6 and not workspace:Raycast(home + Vector3.yAxis * 3, to - home)
 				for _, p in if clear then workspace:GetPartBoundsInBox(CFrame.new(to + Vector3.yAxis * 3.4), Vector3.new(3, 5, 3)) else {} do
