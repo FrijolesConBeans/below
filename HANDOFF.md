@@ -7,8 +7,8 @@ Stage 1 (Zombies), parts 1 and 2 are written:
 - **Guns:** aiming, firing, kick, reloading, switching, spread, damage that falls with distance, bullet holes, muzzle flash. The server decides every hit. Endless rounds in the lobby, limited in a round, and the 1911 never runs out.
 - **Look:** the lobby is an old abandoned hospital (his pick): peeling cream over faded green, worn tiles, tube lights that flicker, stains, pipes, a bed bay. `tools/dress.luau` does all of it from `textures/`, which were made from the browser game's own surfaces. The clinic only has the surfaces so far, not the panels, stains and tubes.
 - **Sounds:** room air, far-off noises, footsteps, shots, reloading (`src/client/Sounds.client.luau`).
-- **Flashlight:** `src/client/Torch.client.luau`. Four cones, a bounce light and a steady hand. The old one was blocked by the player's own shoulder, so your own body and gun cast no shadow on your screen. Only one light casts shadows, and only lamps within 140 studs shine.
-- **Sound permission:** sounds are private, so `tools/cloud.py` gives the game permission on every push. Roblox accepted all 30 on 2027-01-01. Not heard on a phone yet.
+- **Flashlight:** `src/client/Torch.client.luau`. Two cones that both stop at walls, a bounce light and a steady hand. The old one was blocked by the player's own shoulder, so your own body and gun cast no shadow on your screen. Only lamps within 140 studs shine.
+- **Sound and picture permission:** both are private, so `tools/cloud.py` gives the game permission on every push, 50 at a time. 54 of 54 accepted on 2027-01-01. Not heard on a phone yet.
 - **Perks:** all five work.
 - **Bodies:** everyone is drawn as one of his men with his own walk and run, and you see your own arms.
 
@@ -17,7 +17,7 @@ Stage 1 (Zombies), parts 1 and 2 are written:
 
 ## Next
 1. Gus plays Heist, and we fix what he sees. He wants loot to glow at the outline and big things that fill the bag.
-2. Heist, part 2: a person as the monster, computer teammates, gun parts and the workbench, flashbang, smoke, sensor, barricade, door jammer, the one behind you (`haunt.ts`), music (ask before uploading), the bunker.
+2. Heist as a full game with progression: `docs/HEIST-PLAN.md`. Not started, waiting for his yes to the whole plan. Left out of it for now: the one behind you (`haunt.ts`), music (ask before uploading), the bunker.
 3. Money from a heist is only kept until you leave the game. Saving it needs his yes.
 4. Zombies has a map but no monsters yet. All seven monster models are uploaded.
 5. Dress the clinic the way the lobby is.
