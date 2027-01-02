@@ -52,11 +52,13 @@ def run_tests(where, version):
 def allow_sounds(where):
     """Sounds and pictures are private: Roblox only gives them to a game that was given permission, even the owner's own. Never stops anything."""
     ids = [i for n, i in json.loads((root / "assets.json").read_text()).items() if n.startswith(("sounds/", "textures/"))]
-    ask = {"subjectType": "Universe", "subjectId": str(where["universe"]), "action": "Use", "requests": [{"assetId": i} for i in ids]}
-    try: got = call("PATCH", "/asset-permissions-api/v1/assets/permissions", json.dumps(ask).encode())
-    except Refused as e: return say(f"**Sounds and pictures may be missing:** the key needs `asset-permissions` with write. Roblox said `{str(e)[:300]}`")
-    ok, bad = len(got.get("successAssetIds") or []), got.get("errors") or []
-    say(f"Permission for sounds and pictures: {ok} of {len(ids)}" + (f", refused `{json.dumps(bad)[:300]}`" if bad or not ok else ""))
+    ok, bad = 0, []
+    for start in range(0, len(ids), 50):  # Roblox takes 50 at a time
+        ask = {"subjectType": "Universe", "subjectId": str(where["universe"]), "action": "Use", "requests": [{"assetId": i} for i in ids[start:start + 50]]}
+        try: got = call("PATCH", "/asset-permissions-api/v1/assets/permissions", json.dumps(ask).encode())
+        except Refused as e: bad.append(str(e)[:300]); continue
+        ok += len(got.get("successAssetIds") or []); bad += got.get("errors") or []
+    say(f"Permission for sounds and pictures: {ok} of {len(ids)}" if ok == len(ids) else f"**Sounds and pictures may be missing:** permission for {ok} of {len(ids)}. Roblox said `{json.dumps(bad)[:300]}`")
 def moderation():
     """Says which uploads Roblox hasn't approved. Those don't show or play yet. Never stops anything."""
     waiting = []
