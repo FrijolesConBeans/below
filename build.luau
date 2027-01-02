@@ -183,6 +183,9 @@ for _, n in { "Lobby", "Clinic", "Hospital" } do
 			words(p, E.NormalId.Front, b[4], "Text")
 			prompt(p, "Prompt", b[3], b[4], 0, 9)
 		end
+		local crew = plate("TeamBoard", V3.new(7.4, 4.6, 0.3), things.level.CFrame * CF.new(-11.5, 0, 0), C3.fromRGB(24, 40, 36), m)
+		words(crew, E.NormalId.Front, "Teams", "Text")
+		prompt(crew, "Prompt", "Open", "Teams and monsters", 0, 11)
 		for _, p in m.Markers.Spawns:GetChildren() do
 			local l = I.new("SpawnLocation")
 			l.Name, l.Anchored, l.CanCollide, l.Transparency, l.Size, l.Neutral, l.Duration = "Spawn", true, false, 1, V3.new(3, 0.2, 3), true, 0

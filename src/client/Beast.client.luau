@@ -2,6 +2,7 @@
 -- Draws the monster over the plain block the server moves, smoothly, with its own voice and footsteps. Looks and sounds only.
 local RunService = game:GetService("RunService")
 local BeastPose = require(script.Parent.BeastPose)
+local me = game:GetService("Players").LocalPlayer
 local Kit = game:GetService("ReplicatedStorage"):WaitForChild("Kit")
 local IDS = {
 	claw_1 = "rbxassetid://137605678657519",
@@ -39,7 +40,7 @@ type One = {
 	walked: number,
 	quiet: number,
 }
-local one: One? = nil
+local all: { [BasePart]: One } = {}
 
 local function play(name: string, from: BasePart, volume: number, speed: number, far: number)
 	local s = Instance.new("Sound")
@@ -93,16 +94,28 @@ local function make(part: BasePart): One
 	}
 end
 
-RunService.RenderStepped:Connect(function(dt)
-	local part = workspace:FindFirstChild("Beast") :: BasePart?
-	if one and one.part ~= part then
-		one.model:Destroy()
-		one = nil
+-- Your own claws, across your screen
+local gui = Instance.new("ScreenGui")
+gui.Name, gui.ResetOnSpawn, gui.ScreenInsets, gui.Parent = "Claws", false, Enum.ScreenInsets.None, me:WaitForChild("PlayerGui")
+local marks: { Frame } = {}
+for i = 1, 4 do
+	local f = Instance.new("Frame")
+	f.AnchorPoint, f.Position, f.Size, f.Rotation = Vector2.new(0.5, 0.5), UDim2.fromScale(0.32 + i * 0.08, 0.5), UDim2.new(0, 7, 0.62, 0), 24
+	f.BackgroundColor3, f.BorderSizePixel, f.BackgroundTransparency, f.Parent = Color3.fromRGB(150, 18, 12), 0, 1, gui
+	marks[i] = f
+end
+local function slash(k: number) -- 1 as it starts, 0 when it's over
+	for i, f in marks do
+		local come = math.clamp((1 - k) * 5 - i * 0.25, 0, 1)
+		f.Size = UDim2.new(0, 7 - i, 0.62 * come, 0)
+		f.BackgroundTransparency = if k <= 0 or come <= 0 then 1 else 1 - math.min(0.7, k)
 	end
-	if not part then return end
-	if not one then one = make(part) end
-	local o = one :: One
-	dt = math.min(dt, 0.1)
+end
+
+local function draw(part: BasePart, o: One, dt: number)
+	local mine = part:GetAttribute("Owner") == me.UserId and part:GetAttribute("Dead") ~= true
+	local from: BasePart = if mine then part else o.skin
+	o.model.Parent = if mine then nil else workspace
 	local goal = part.Position - Vector3.yAxis * part.Size.Y / 2
 	local was = o.at
 	o.at = if (goal - o.at).Magnitude > 25 then goal else o.at:Lerp(goal, 1 - math.exp(-11 * dt))
@@ -123,21 +136,22 @@ RunService.RenderStepped:Connect(function(dt)
 	o.leap = if leap then 0.5 else math.max(0, o.leap - dt)
 	o.flinch = if sore then 1 else math.max(0, o.flinch - dt * 4)
 	local dead = part:GetAttribute("Dead") == true
-	if dead and o.fall == 0 then play("snarl", o.skin, 1, 0.6, 260) end
+	if dead and o.fall == 0 then play("snarl", from, 1, 0.6, 260) end
 	o.fall = if dead then math.min(1, o.fall + dt * 1.3) else 0
-	if hit then play("claw_" .. math.random(4), o.skin, 0.8, 0.9, 130) end
-	if cry then play((part:GetAttribute("Cry") :: string?) or "growl", o.skin, 1, 0.85, 320) end
+	if hit then play("claw_" .. math.random(4), from, 0.8, 0.9, 130) end
+	if cry then play((part:GetAttribute("Cry") :: string?) or "growl", from, 1, 0.85, 320) end
 	o.walked += o.speed * dt
 	if o.walked > 7.5 and not dead then
 		o.walked = 0
-		play("boot_" .. math.random(4), o.skin, 0.75, 0.55, 150)
+		play("boot_" .. math.random(4), from, 0.75, 0.55, 150)
 	end
 	o.quiet -= dt
 	if o.quiet < 0 and not dead then
 		o.quiet = 5 + math.random() * 6
-		play("breath_" .. math.random(2), o.skin, 0.6, 0.8, 90)
+		play("breath_" .. math.random(2), from, 0.6, 0.8, 90)
 	end
 
+	if mine then return slash(o.swing) end
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local base = CFrame.new(o.at) * CFrame.Angles(0, o.yaw, 0)
 	local see = base:PointToObjectSpace(eye) -- -Z is ahead of it
@@ -159,5 +173,21 @@ RunService.RenderStepped:Connect(function(dt)
 	for name, c in pose do
 		local b = o.bones[name]
 		if b then b.Transform = c end
+	end
+end
+RunService.RenderStepped:Connect(function(dt)
+	local folder = workspace:FindFirstChild("Beasts")
+	for part, o in all do
+		if part.Parent ~= folder then
+			o.model:Destroy()
+			if part:GetAttribute("Owner") == me.UserId then slash(0) end
+			all[part] = nil
+		end
+	end
+	for _, p in if folder then folder:GetChildren() else {} do
+		local part = p :: BasePart
+		local o = all[part] or make(part)
+		all[part] = o
+		draw(part, o, math.min(dt, 0.1))
 	end
 end)

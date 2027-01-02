@@ -175,7 +175,7 @@ RunService:BindToRenderStep("Bodies", Enum.RenderPriority.Last.Value, function(d
 		local c = player.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local humanoid = c and c:FindFirstChildOfClass("Humanoid")
-		if root and humanoid then
+		if root and humanoid and not root:GetAttribute("Monster") then
 			draw(player, root, humanoid, math.min(dt, 0.1))
 		else
 			drop(player)

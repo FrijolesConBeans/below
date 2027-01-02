@@ -82,6 +82,9 @@
     "Hack": {
      "$path": "src/client/Hack.client.luau"
     },
+    "Crew": {
+     "$path": "src/client/Crew.client.luau"
+    },
     "Beast": {
      "$path": "src/client/Beast.client.luau"
     },
@@ -228,6 +231,9 @@
    },
    "Loot": {
     "$path": "src/Loot.luau"
+   },
+   "Teams": {
+    "$path": "src/Teams.luau"
    },
    "Progress": {
     "$path": "src/Progress.luau"

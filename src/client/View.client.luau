@@ -8,6 +8,7 @@ local Rigs = require(script.Parent.Rigs)
 local me = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local eye, step = Config.eye.stand, 0
+local only = RaycastParams.new()
 
 RunService.RenderStepped:Connect(function(dt)
 	camera = workspace.CurrentCamera
@@ -16,7 +17,14 @@ RunService.RenderStepped:Connect(function(dt)
 	local humanoid = c and c:FindFirstChildOfClass("Humanoid")
 	if not c or not root or not humanoid then return end
 	local down, crouch = root:GetAttribute("Down") == true, root:GetAttribute("Crouch") == true
-	eye += ((if down then Config.eye.down elseif crouch then Config.eye.crouch else Config.eye.stand) - eye) * (1 - math.exp(-10 * dt))
+	local stand = Config.eye.stand
+	if root:GetAttribute("Monster") then -- tall, but it ducks under whatever is overhead
+		local feet = root.Position - Vector3.yAxis * (root.Size.Y / 2 + humanoid.HipHeight)
+		only.FilterDescendantsInstances = { c, workspace:FindFirstChild("Beasts") or c }
+		local up = workspace:Raycast(feet + Vector3.yAxis * 3, Vector3.yAxis * 8, only)
+		stand = math.clamp(if up then up.Distance + 3 - 1.2 else Config.monster.eye, 4, Config.monster.eye)
+	end
+	eye += ((if down then Config.eye.down elseif crouch then Config.eye.crouch else stand) - eye) * (1 - math.exp(-10 * dt))
 	local v = root.AssemblyLinearVelocity
 	local pace = Vector3.new(v.X, 0, v.Z).Magnitude
 	step += pace * dt * 0.95

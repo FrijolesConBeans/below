@@ -32,6 +32,7 @@ function group.eyes(root: BasePart, humanoid: Humanoid): Vector3
 end
 
 function group.SimulatePlayer(player: Player, humanoid: Humanoid, root: BasePart, context: Instance, _dt: number)
+	if root:GetAttribute("Monster") == true then return end
 	local function read(name: string): any
 		local action = context:FindFirstChild(name) :: InputAction?
 		return action and action:GetState()

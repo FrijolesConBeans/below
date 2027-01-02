@@ -172,7 +172,8 @@ function Loot.round(small: { Spot }, big: { Spot }, rnd: () -> number, humans: n
 end
 
 -- Any of these computers will do. Three more than needed, far from the start and from each other
-Loot.need = { 3, 3, 4, 5, 7, 8, 9, 10 }
+Loot.need = { 3, 3, 4, 5, 7, 8, 9, 10, 10, 10, 10, 10 }
+function Loot.screens(people: number): number return math.min(14, Loot.need[people] + 3) end
 function Loot.computers(spots: { Spot }, rnd: () -> number, n: number): { number }
 	local free: { number }, chosen: { number } = {}, {}
 	for i, s in spots do

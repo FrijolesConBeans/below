@@ -24,7 +24,7 @@ for _, l in { plan.loot, plan.big } do
 end
 local function each(n, f)
 	for seed = 1, n do
-		f(Loot.round(spots(plan.loot), spots(plan.big), dice(seed), seed % 8 + 1), seed)
+		f(Loot.round(spots(plan.loot), spots(plan.big), dice(seed), seed % 12 + 1), seed)
 	end
 end
 return {
@@ -81,9 +81,9 @@ return {
 		for i, c in plan.computers do
 			list[i] = { at = H.v(c[1], c[2], c[3]), need = 0, far = c[5], passage = false }
 		end
-		for people = 1, 8 do
+		for people = 1, 12 do
 			for seed = 1, 30 do
-				local n, seen = math.min(12, Loot.need[people] + 3), {}
+				local n, seen = Loot.screens(people), {}
 				local got = Loot.computers(list, dice(seed), n)
 				assert(#got == n, `{#got} of {n}`)
 				for _, i in got do

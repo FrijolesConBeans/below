@@ -9,6 +9,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local Arms = require(Storage.Arms)
 local Loot = require(Storage.Loot)
 local Progress = require(Storage.Progress)
+local Teams = require(Storage.Teams)
 local Rigs = require(script.Parent.Rigs)
 local me = Players.LocalPlayer
 local WHITE, FONT = Color3.fromRGB(244, 245, 242), Font.fromEnum(Enum.Font.Gotham)
@@ -274,13 +275,84 @@ for _, what in { "Money", "Stash", "Bring", "Rank", "Loaded" } do
 	end)
 end
 
+-- ---- teams, and the vote for how many monsters
+local function tally(what: string): { { Player } }
+	local l: { { Player } } = { {}, {}, {}, {} }
+	for _, p in Players:GetPlayers() do
+		local n = p:GetAttribute(what) :: number?
+		if n and l[n] then table.insert(l[n], p) end
+	end
+	return l
+end
+local function scoreboard()
+	local list = Teams.read(Storage.State:GetAttribute("Scores") :: string?)
+	if #list < 2 then return end
+	words("Made by each team. Just for bragging", 15, true)
+	for _, x in list do
+		words(`{Teams.names[x.team]}   ${x.worth}{if x.team == me:GetAttribute("Team") then "   your team" else ""}`, 17)
+	end
+end
+local function crew()
+	words("Up to 4 on a team. If you don't pick, the game puts you in one", 15, true)
+	for t, who in tally("Pick") do
+		local names = {}
+		for _, p in who do
+			table.insert(names, p.DisplayName)
+		end
+		local mine = me:GetAttribute("Pick") == t
+		line(`{Teams.names[t]}   {if #names == 0 then "nobody yet" else table.concat(names, ", ")}`, {
+			{
+				text = if mine then "Your team" elseif #who >= Teams.size then "Full" else "Join",
+				color = if mine then PICKED else nil,
+				off = not mine and #who >= Teams.size,
+				press = function() Storage.Choose:FireServer("Team", if mine then 0 else t) end,
+			},
+		})
+	end
+	words("How many monsters? The most votes wins", 15, true)
+	for n, who in tally("Vote") do
+		if n > Teams.monsters then break end
+		local mine = me:GetAttribute("Vote") == n
+		line(`{n} {if n == 1 then "monster" else "monsters"}   {#who} {if #who == 1 then "vote" else "votes"}`, {
+			{ text = if mine then "Your vote" else "Vote", color = if mine then PICKED else nil, press = function() Storage.Choose:FireServer("Vote", n) end },
+		})
+	end
+	words("One extra person, or somebody at random, turns into a monster. The computer plays the rest", 14, true)
+end
+task.spawn(function() -- other people pick too
+	local was = ""
+	while true do
+		task.wait(0.4)
+		if filling ~= crew or not gui.Enabled then
+			was = ""
+			continue
+		end
+		local now = ""
+		for _, what in { "Pick", "Vote" } do
+			for n, who in tally(what) do
+				for _, p in who do
+					now ..= `{what}{n}{p.Name},`
+				end
+			end
+		end
+		if was ~= "" and was ~= now then
+			local at = list.CanvasPosition
+			refill()
+			list.CanvasPosition = at
+		end
+		was = now .. "."
+	end
+end)
+
 -- ---- how it went
 Storage.Result.OnClientEvent:Connect(function(r: any)
 	task.wait(1.4) -- after the screen fades back in
 	local root = me.Character and me.Character:FindFirstChild("HumanoidRootPart")
-	if gui.Enabled or (root and root:GetAttribute("Heist")) then return end -- already in the next one
-	show(if r.out then "You got out" else "You didn't make it", function()
-		if r.out then
+	if gui.Enabled or (root and (root:GetAttribute("Heist") or root:GetAttribute("Monster"))) then return end -- already in the next one
+	show(if r.hunter then "You were the monster" elseif r.out then "You got out" else "You didn't make it", function()
+		if r.hunter then
+			words(`You caught {r.caught}, and made ${r.sum.pay}`, 20)
+		elseif r.out then
 			words(`${r.worth} in loot`, 20)
 			for _, kind in r.haul do
 				words(`Kept: {called(kind)}`)
@@ -289,7 +361,7 @@ Storage.Result.OnClientEvent:Connect(function(r: any)
 		else
 			words("Everything you carried is gone. Your money, rank and stash are safe", 17)
 		end
-		words(`Computers: you fixed {r.solved}, the team {r.team}`)
+		if not r.hunter then words(`Computers: you fixed {r.solved}, the building {r.team}`) end
 		words(`+{r.sum.earned} toward your rank`, 17)
 		if r.sum.rank > r.sum.was then
 			words(`Rank {r.sum.rank}!`, 24)
@@ -297,6 +369,7 @@ Storage.Result.OnClientEvent:Connect(function(r: any)
 				words(`New in the shop: {called(kind)}`)
 			end
 		end
+		scoreboard()
 	end)
 end)
 Prompts.PromptTriggered:Connect(function(prompt)
@@ -306,6 +379,8 @@ Prompts.PromptTriggered:Connect(function(prompt)
 		else
 			show("Your guns and perk", guns)
 		end
+	elseif prompt.Parent and prompt.Parent.Name == "TeamBoard" then
+		show("Teams and monsters", crew)
 	elseif prompt.Name == "TablePrompt" then
 		show("Dressing table", men)
 	end

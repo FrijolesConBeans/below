@@ -22,5 +22,6 @@ return table.freeze({
 	windAfter = 5, -- Second wind: how long you lie there before getting up by yourself
 	windHealth = 60,
 	view = 75,
-	most = 8,
+	most = 12,
+	monster = { walk = 5 * M, sprint = 8.2 * M, lunge = 13 * M, wind = 12, rest = 14, eye = 2.05 * M, every = 1.5, lungeFor = 0.5, lungeEvery = 12, darkEvery = 45, evolve = 20 }, -- somebody playing as the monster
 })

@@ -9,6 +9,7 @@ local Hits = require(script.Parent.Hits)
 local Life = require(Storage.Simulation.Life)
 local Loadouts = require(script.Parent.Loadouts)
 local Saves = require(script.Parent.Saves)
+local Teams = require(Storage.Teams)
 local State, Note = Storage.State, Storage.Note
 local Lobby, Clinic, Hospital = workspace.Lobby, workspace.Clinic, workspace.Hospital
 
@@ -25,6 +26,25 @@ local LEVELS =
 local joined: { Player } = {}
 local inside: { [Player]: boolean } = {}
 local busy = false
+local scores: { [number]: number } = {} -- what each team has carried out. Counted, never paid twice
+local wasMonster: { [Player]: boolean } = {}
+
+-- Who picked this team, and how many monsters people voted for
+local function members(team: number): { Player }
+	local l = {}
+	for _, p in joined do
+		if p:GetAttribute("Pick") == team then table.insert(l, p) end
+	end
+	return l
+end
+local function wanted(): number
+	local votes: { number } = {}
+	for _, p in joined do
+		local v = p:GetAttribute("Vote") :: number?
+		if v then table.insert(votes, v) end
+	end
+	return Teams.vote(votes)
+end
 
 local board = Lobby.StartBoard
 local text = board.Gui.Text
@@ -35,6 +55,17 @@ local function draw()
 	Lobby.StartBoard.Prompt.ObjectText = if mode == "heist" then "Heist" else "Zombies"
 	Lobby.ModeBoard.Gui.Text.Text = `{m[1]}\n{m[3]}`
 	Lobby.LevelBoard.Gui.Text.Text = `Difficulty: {level}\n{(LEVELS :: any)[level][2]}`
+	local lines = { `Monsters: {wanted()}` }
+	for t, name in Teams.names do
+		local who = members(t)
+		if #who > 0 then table.insert(lines, `{name}: {#who} of {Teams.size}`) end
+	end
+	if #lines == 1 then table.insert(lines, "Pick a team, or the game picks") end
+	for i, x in Teams.read(State:GetAttribute("Scores") :: string?) do
+		if i == 1 then table.insert(lines, "\nLast heist") end
+		table.insert(lines, `{Teams.names[x.team]}: ${x.worth}`)
+	end
+	Lobby.TeamBoard.Gui.Text.Text = table.concat(lines, "\n")
 	text.Text = `{m[1]}\n{m[2]}\n\n{#joined} of {Config.most} here\n`
 		.. (if State:GetAttribute("Phase") ~= "lobby" then "A round is running" elseif host then `{host.DisplayName} can start` else "")
 end
@@ -48,14 +79,13 @@ local function body(player: Player): (BasePart?, Humanoid?)
 	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?, c and c:FindFirstChildOfClass("Humanoid")
 end
 
-local function put(player: Player, spots: { Instance }, n: number)
+-- floor: where their feet go, and which way they face
+local function put(player: Player, floor: CFrame)
 	local root, humanoid = body(player)
 	if not root or not humanoid then return end
-	local spot = spots[(n - 1) % #spots + 1] :: BasePart
-	pcall(function() player:RequestStreamAroundAsync(spot.Position, 5) end)
+	pcall(function() player:RequestStreamAroundAsync(floor.Position, 5) end)
 	if root.Parent == nil then return end
-	local up = spot.Position.Y - spot.Size.Y / 2 + root.Size.Y / 2 + humanoid.HipHeight + 0.1
-	(root.Parent :: Model):PivotTo(CFrame.new(spot.Position.X, up, spot.Position.Z) * spot.CFrame.Rotation)
+	(root.Parent :: Model):PivotTo(floor + Vector3.yAxis * (root.Size.Y / 2 + humanoid.HipHeight + 0.1))
 end
 
 local function near(player: Player, part: BasePart, reach: number): boolean
@@ -73,6 +103,16 @@ local function toLobby(why: string)
 	end
 	table.clear(inside)
 	State:SetAttribute("Phase", "lobby")
+	local list = Teams.read(State:GetAttribute("Scores") :: string?)
+	if #list > 1 and list[1].worth > 0 then
+		local told = if list[1].worth == list[2].worth then `It's a tie at ${list[1].worth}` else `{Teams.names[list[1].team]} made the most: ${list[1].worth}`
+		task.delay(3, function()
+			if State:GetAttribute("Phase") ~= "lobby" then return end
+			for _, p in joined do
+				Note:FireClient(p, told)
+			end
+		end)
+	end
 	draw()
 end
 
@@ -88,17 +128,58 @@ local function start()
 		if root and humanoid and humanoid.Health > 0 then table.insert(going, p) end
 	end
 	local spots: { Instance } = (if heist then Hospital else Clinic).Markers.Spawns:GetChildren()
-	if heist then Heist.begin(going, State:GetAttribute("Level") :: string) end
+	local split: Teams.Split? = nil
+	if heist then
+		local list: { Teams.Person } = {}
+		for i, p in going do
+			list[i] = { id = p, pick = p:GetAttribute("Pick") :: number?, was = wasMonster[p] }
+		end
+		split = Teams.split(list, wanted(), function(): number return math.random() end)
+	end
+	local thieves: { Player } = {}
+	table.clear(scores)
+	table.clear(wasMonster)
+	for _, p in going do
+		local team = split and split.team[p]
+		p:SetAttribute("Team", team)
+		if team then scores[team] = 0 end
+		if not split or team then table.insert(thieves, p) end
+	end
+	if split then
+		State:SetAttribute("Scores", Teams.write(scores))
+		Heist.begin(thieves, State:GetAttribute("Level") :: string, nil, split.monsters, split.computers)
+	end
 	local waits = 0
-	for i, p in going do
-		inside[p] = true
-		Note:FireClient(p, if heist then `Get {State:GetAttribute("Need")} computers working, then get out` else "The clinic", true)
+	local function go(p: Player, floor: CFrame, after: (() -> ())?)
 		waits += 1
 		task.spawn(function()
-			put(p, spots, i)
-			if not heist then Loadouts.wear(p, false) end
+			put(p, floor)
+			if after then after() end
 			waits -= 1
 		end)
+	end
+	for i, p in thieves do
+		inside[p] = true
+		local spot = spots[(i - 1) % #spots + 1] :: BasePart
+		local job = `Get {State:GetAttribute("Need")} computers working, then get out`
+		if split and split.team[p] then
+			local team, mates = split.team[p], {}
+			for other, t in split.team do
+				if t == team and other ~= p then table.insert(mates, (other :: Player).DisplayName) end
+			end
+			if #thieves > 1 then job = `You're on {Teams.names[team]}{if #mates > 0 then " with " .. table.concat(mates, ", ") else ", on your own"}. {job}` end
+			for friend, t in split.infected do -- only a team that picked each other hears about it
+				if t ~= team or p:GetAttribute("Pick") ~= t then continue end
+				task.delay(4.5, function() Note:FireClient(p, `{(friend :: Player).DisplayName} has been infected, and is evolving`) end)
+			end
+		end
+		Note:FireClient(p, if heist then job else "The clinic", true)
+		go(p, spot.CFrame - Vector3.yAxis * spot.Size.Y / 2, if heist then nil else function() Loadouts.wear(p, false) end)
+	end
+	for i, p in if split then split.monsters else {} do
+		wasMonster[p] = true
+		Note:FireClient(p, "You've been infected. Stop them from getting out", true)
+		go(p, CFrame.new(Heist.den(i)))
 	end
 	local limit = os.clock() + 8
 	while waits > 0 and os.clock() < limit do
@@ -126,10 +207,22 @@ Heist.done = function(player, r)
 	local sum = Saves.finish(player, r)
 	if sum and player.Parent then results[player] = { out = r.out, worth = r.worth, haul = r.haul, solved = r.solved, team = r.team, sum = sum } end
 	if r.out then
+		local team = player:GetAttribute("Team") :: number?
+		if team then
+			scores[team] = (scores[team] or 0) :: number + r.worth
+			State:SetAttribute("Scores", Teams.write(scores))
+		end
 		inside[player] = nil
 		Note:FireClient(player, "You got out", true)
 		task.spawn(function() player:LoadCharacterAsync() end)
 	end
+end
+Heist.hunted = function(player, caught, seconds)
+	local sum = Saves.hunted(player, caught, seconds)
+	if not player.Parent then return end
+	if sum then results[player] = { hunter = true, caught = caught, sum = sum } end
+	Note:FireClient(player, "It's over for you", true)
+	task.spawn(function() player:LoadCharacterAsync() end)
 end
 Clinic.Gates.ExitDoor.Prompt.Triggered:Connect(function(player)
 	if player == joined[1] and not busy and near(player, Clinic.Gates.ExitDoor, 20) then toLobby("Back in the lobby") end
@@ -145,8 +238,20 @@ end
 local last: { [Player]: number } = {}
 Storage.Choose.OnServerEvent:Connect(function(player, what: unknown, pick: unknown)
 	local now = os.clock()
-	if inside[player] or now - (last[player] or 0) < 0.08 then return end
+	if inside[player] or Heist.monster(player) or now - (last[player] or 0) < 0.08 then return end
 	last[player] = now
+	if what == "Team" or what == "Vote" then
+		if typeof(pick) ~= "number" or pick % 1 ~= 0 then return end
+		if what == "Vote" then
+			if pick >= 1 and pick <= Teams.monsters then player:SetAttribute("Vote", pick) end
+		elseif pick == 0 then
+			player:SetAttribute("Pick", nil)
+		elseif Teams.names[pick] and player:GetAttribute("Pick") ~= pick then
+			if #members(pick) >= Teams.size then return Note:FireClient(player, `{Teams.names[pick]} is full`) end
+			player:SetAttribute("Pick", pick)
+		end
+		return draw()
+	end
 	if (what == "Buy" or what == "Sell" or what == "Bring") and typeof(pick) == "string" then
 		local why = Saves.shop(player, what :: string, pick)
 		if why then Note:FireClient(player, why) end
@@ -221,6 +326,7 @@ local function connected(player: Player)
 		task.spawn(rescuable, player, character)
 		plain(character)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None -- Crew.client writes the names
 		character:WaitForChild("HumanoidRootPart")
 		Loadouts.wear(player, true)
 		if results[player] then
@@ -255,7 +361,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local i = table.find(joined, player)
 	if i then table.remove(joined, i) end
 	Heist.gone(player) -- before saving: leaving in the middle counts as not getting out
-	inside[player], last[player], results[player] = nil, nil, nil
+	inside[player], last[player], results[player], wasMonster[player] = nil, nil, nil, nil
 	rehost()
 	Saves.leave(player)
 end)

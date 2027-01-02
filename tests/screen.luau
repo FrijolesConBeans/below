@@ -108,6 +108,7 @@ function M.thing(class, props)
 		Clone = function()
 			local c = M.thing(class)
 			c.Name = self.Name
+			pcall(function() c.CFrame = real.CFrame end)
 			for k, v in attrs do
 				c:SetAttribute(k, v)
 			end
@@ -133,8 +134,15 @@ function M.thing(class, props)
 				return signals[k]
 			end
 			if extra[k] ~= nil then return extra[k] end
+			if class == "Player" and k == "UserId" then return if self.Name == "Me" then 7 else 8 end
+			if class == "Player" and k == "DisplayName" then return self.Name end
 			local child = has.FindFirstChild(nil, k)
 			if child then return child end
+			if (k == "Position" or k == "CFrame") and real:IsA("BasePart") then
+				local ok, v = pcall(function() return real.CFrame end)
+				v = if ok then v else roblox.CFrame.identity
+				return if k == "CFrame" then v else v.Position
+			end
 			if k == "AbsoluteSize" then return roblox.Vector2.new(800, 375) end
 			if k == "Transform" then return roblox.CFrame.identity end
 			if k == "Position" and real:IsA("Bone") then return real.CFrame.Position end
@@ -193,16 +201,28 @@ function M.device()
 		M.thing("RemoteEvent", { Name = n }).Parent = storage
 	end
 	M.thing("Configuration", { Name = "State" }).Parent = storage
-	for _, n in { "Loot", "Puzzles", "Arms", "Progress" } do
+	for _, n in { "Loot", "Puzzles", "Arms", "Progress", "Teams", "Config" } do
 		M.thing("ModuleScript", { Name = n }).Parent = storage
 	end
 	w.me, w.world, w.storage, w.run, w.input, w.cam = me, world, storage, run, input, cam
-	w.prompts = { Enabled = true, PromptTriggered = M.signal() }
+	w.prompts = { Enabled = true, PromptTriggered = M.signal(), PromptShown = M.signal(), PromptHidden = M.signal() }
 	local services = {
-		Players = { LocalPlayer = me, GetPlayers = function() return { me } end, PlayerRemoving = M.signal() },
+		Players = { LocalPlayer = me, GetPlayers = function() return w.people or { me } end, PlayerRemoving = M.signal() },
 		RunService = run,
 		UserInputService = input,
 		GuiService = {},
+		StarterGui = { SetCoreGuiEnabled = function() end },
+		TweenService = {
+			Create = function(_, o, _, goal)
+				return {
+					Play = function()
+						for k, v in goal do
+							o[k] = v
+						end
+					end,
+				}
+			end,
+		},
 		ReplicatedStorage = storage,
 		SoundService = M.thing("SoundService"),
 		ProximityPromptService = w.prompts,
@@ -234,11 +254,14 @@ function M.device()
 			end,
 		},
 		RaycastParams = { new = function() return {} end },
+		TweenInfo = { new = function() return {} end },
 		os = { clock = function() return w.now end },
+		time = function() return w.now end,
 		Instance = { new = function(c) return M.thing(c) end },
 		script = { Parent = { Rigs = "Rigs", BeastPose = "BeastPose" } },
 	})
 	local cache = { Rigs = rigs }
+	w.people = { me }
 	env.require = function(what)
 		local n = if type(what) == "string" then what else what.Name
 		if not cache[n] then

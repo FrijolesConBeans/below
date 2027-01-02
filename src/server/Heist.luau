@@ -9,6 +9,7 @@ local Storage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Arms = require(Storage.Arms)
 local Bags = require(script.Parent.Bags)
+local Config = require(Storage.Config)
 local Hits = require(script.Parent.Hits)
 local Hunter = require(script.Parent.Hunter)
 local Life = require(Storage.Simulation.Life)
@@ -25,6 +26,7 @@ local Heist = {
 	running = false,
 	pack = nil :: ((Player) -> { string })?, -- what somebody brings. Called once, when they go in
 	done = nil :: ((Player, Progress.Result) -> ())?, -- it's over for somebody: they got out, or they didn't
+	hunted = nil :: ((Player, number, number) -> ())?, -- it's over for somebody who was the monster: how many they caught, and how long they played
 }
 
 local function place(s: { number }): Vector3 return Vector3.new(s[1], s[2], s[3]) * M + AWAY end
@@ -47,8 +49,33 @@ local folder = Instance.new("Folder")
 folder.Name, folder.Parent = "Loot", workspace
 local inside: { [Player]: boolean } = {}
 local computers: { Computer }, doors: { DoorState } = {}, {}
-local beast: Hunter.Hunter?, flesh: BasePart? = nil, nil
-local health, shield, fullShield, hurtAt = 0, 0, 0, 0
+-- A monster: played by the computer (brain) or by somebody (player). part is the plain block that bullets hit and everyone's device draws the Alpha over
+type Mon = {
+	brain: Hunter.Hunter?,
+	player: Player?,
+	part: BasePart,
+	pos: Vector3,
+	yaw: number,
+	room: number,
+	health: number,
+	shield: number,
+	full: number,
+	most: number,
+	hurtAt: number,
+	claws: number,
+	leaps: number,
+	darks: number,
+	blow: number, -- when the swing on its way lands. 0: none
+	leapt: number, -- until when a leap can still hit
+	caught: number,
+	tries: { [any]: number }, -- swings at the same locked door or generator
+}
+local mons: { Mon } = {}
+local dens = Instance.new("Folder")
+dens.Name, dens.Parent = "Beasts", workspace
+local hitBy: { [Player]: Mon } = {}
+local fell: { [Player]: boolean } = {}
+local grade = "normal"
 local began, sealedAt, vaultAt = 0, 0, 0
 local exits, vault = "shut", "shut"
 local from: { [Player]: CFrame } = {} -- where they stood before they climbed into a locker
@@ -69,13 +96,21 @@ local function able(p: Player, at: Vector3, reach: number): BasePart?
 	if not Heist.running or not inside[p] or not root or not humanoid or root:GetAttribute("Down") or root:GetAttribute("Dead") or humanoid.Health <= 0 then return nil end
 	return if (root.Position - at).Magnitude <= reach then root else nil
 end
+local function monster(p: Player): Mon?
+	for _, m in mons do
+		if m.player == p then return m end
+	end
+	return nil
+end
 local function tell(text: string)
 	for p in inside do
 		Note:FireClient(p, text)
 	end
 end
 local function noise(at: Vector3, metres: number)
-	if beast then beast:hear(at, metres * M) end
+	for _, m in mons do
+		if m.brain then m.brain:hear(at, metres * M) end
+	end
 end
 local function button(parent: Instance, action: string, object: string, hold: number, reach: number): ProximityPrompt
 	local p = Instance.new("ProximityPrompt")
@@ -161,6 +196,15 @@ for _, child in map.Doors:GetChildren() do
 	doors[i] = { leaf = leaf, shut = leaf.CFrame, lock = "", open = false, broken = false, moved = 0, prompt = prompt }
 	prompt.Triggered:Connect(function(player)
 		local d = doors[i]
+		local m = monster(player)
+		if m and not d.broken and os.clock() - d.moved > 0.45 and (m.pos - d.shut.Position).Magnitude < 16 then
+			if d.open or d.lock == "" then
+				swing(i, not d.open, "hand")
+			else
+				Note:FireClient(player, "Locked. Use your claws")
+			end
+			return
+		end
 		if not able(player, d.shut.Position, 15) or d.broken or os.clock() - d.moved < 0.45 then return end
 		if d.open then
 			swing(i, false, "hand")
@@ -339,11 +383,13 @@ for _, child in map.Markers.Hides:GetChildren() do
 		(root.Parent :: Model):PivotTo(CFrame.lookAlong(at + Vector3.yAxis * (root.Size.Y / 2 + humanoid.HipHeight), face))
 		root:SetAttribute("Hidden", n)
 		root:SetAttribute("Light", false)
-		if beast then
-			if beast.prey == player and os.clock() - (seenAt[player] or 0) < 3 then
-				beast.check, beast.prey = n, nil -- it watched you climb in
-			elseif (beast.pos - at).Magnitude < 12 * M then
-				beast:learn()
+		for _, m in mons do
+			local b = m.brain
+			if not b then continue end
+			if b.prey == player and os.clock() - (seenAt[player] or 0) < 3 then
+				b.check, b.prey = n, nil -- it watched you climb in
+			elseif (b.pos - at).Magnitude < 12 * M then
+				b:learn()
 			end
 		end
 	end)
@@ -411,6 +457,32 @@ local function people(): { Hunter.Person }
 	return list
 end
 Heist.people = people
+-- Opens a locker. true: somebody was in it
+local function drag(n: number, by: Mon?): boolean
+	local p = hiding[n]
+	if not p then return false end
+	out(p)
+	if by then hitBy[p] = by end
+	harm(p, 35)
+	return true
+end
+local function wreck(what: string)
+	if what == "exits" then
+		exits, sealedAt = "sealed", os.clock()
+		gate("exits", false)
+		tell("The power to the exits is broken. Kill a monster, or you won't get out")
+	else
+		vault, vaultAt = "closing", os.clock()
+		tell("The vault is closing")
+	end
+	State:SetAttribute("Exits", exits)
+	State:SetAttribute("Vault", vault)
+end
+local function dark(at: Vector3)
+	State:SetAttribute("DarkAt", at)
+	State:SetAttribute("Dark", ((State:GetAttribute("Dark") :: number?) or 0) + 1)
+end
+local generators = { exits = place(plan.generators.exits) + Vector3.new(0, 0, -5.8), vault = place(plan.generators.vault) + Vector3.new(0, 0, -5.8) }
 function Heist.world(): Hunter.World
 	local hides = {}
 	for i, s in plan.hides do
@@ -438,60 +510,142 @@ function Heist.world(): Hunter.World
 			end
 			return near
 		end,
-		generators = { exits = place(plan.generators.exits) + Vector3.new(0, 0, -5.8), vault = place(plan.generators.vault) + Vector3.new(0, 0, -5.8) },
+		generators = generators,
 		open = function(what) return (if what == "exits" then exits else vault) == "open" end,
 		people = Heist.people,
-		hurt = function(id, amount) harm(id, amount) end,
-		drag = function(n)
-			local p = hiding[n]
-			if not p then return false end
-			out(p)
-			harm(p, 35)
-			return true
+		hurt = function(id, amount)
+			hitBy[id] = nil
+			harm(id, amount)
 		end,
+		drag = function(n) return drag(n) end,
 		swing = function(i, how) swing(i, true, how) end,
-		wreck = function(what)
-			if what == "exits" then
-				exits, sealedAt = "sealed", os.clock()
-				gate("exits", false)
-				tell("It broke the power to the exits. Kill it, or you won't get out")
-			else
-				vault, vaultAt = "closing", os.clock()
-				tell("The vault is closing")
-			end
-			State:SetAttribute("Exits", exits)
-			State:SetAttribute("Vault", vault)
-		end,
-		dark = function(at)
-			State:SetAttribute("DarkAt", at)
-			State:SetAttribute("Dark", ((State:GetAttribute("Dark") :: number?) or 0) + 1)
-		end,
+		wreck = wreck,
+		dark = dark,
 	}
 end
-Hits.beast = function(amount, by)
-	if not beast or health <= 0 then return end
-	hurtAt = os.clock()
-	local soak = math.min(shield, amount)
-	shield -= soak
-	health -= amount - soak
-	if flesh then flesh:SetAttribute("Flinch", ((flesh:GetAttribute("Flinch") :: number?) or 0) + 1) end
-	if health <= 0 then
-		if flesh then
-			flesh:SetAttribute("Dead", true)
-			flesh.CanQuery = false
-		end
-		beast = nil
-		State:SetAttribute("Monster", "dead")
-		tell("It's dead")
-		if exits == "sealed" then
-			exits = "open"
-			gate("exits", true)
-			State:SetAttribute("Exits", exits)
-			tell("It's dead. The exits are open again")
+
+-- ---- somebody playing as the monster
+-- A swing: the nearest person in front, or else the door, locker or generator
+local function strike(m: Mon, range: number, cone: number, amount: number): boolean
+	local ahead = Vector3.new(-math.sin(m.yaw), 0, -math.cos(m.yaw))
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { map.Walls, map.Gates, map.Doors, map.FurnitureBlocks }
+	local best: Hunter.Person?, near = nil, math.huge
+	for _, q in people() do
+		local way = Vector3.new(q.pos.X - m.pos.X, 0, q.pos.Z - m.pos.Z)
+		local far = way.Magnitude
+		if q.hidden or far > range or math.abs(q.pos.Y - m.pos.Y) > 6.5 or far + (if q.down then range else 0) >= near then continue end
+		if far > 2.2 and way.Unit:Dot(ahead) < cone then continue end
+		local a = m.pos + Vector3.yAxis * 4.5
+		if workspace:Raycast(a, q.pos + Vector3.yAxis * (if q.down then 1.4 else 3.2) - a, params) then continue end
+		best, near = q, far + (if q.down then range else 0)
+	end
+	if not best then return false end
+	hitBy[best.id] = m
+	harm(best.id, amount)
+	return true
+end
+local function claw(m: Mon)
+	if strike(m, 2.4 * M, 0.5, 35) then return end
+	local ahead = Vector3.new(-math.sin(m.yaw), 0, -math.cos(m.yaw))
+	local function front(at: Vector3, reach: number): boolean
+		local way = at - m.pos
+		local flat = Vector3.new(way.X, 0, way.Z)
+		return math.abs(way.Y) < 9 and flat.Magnitude < reach and flat.Magnitude > 0.01 and flat.Unit:Dot(ahead) > 0.3
+	end
+	for i, d in doors do
+		if d.open or d.broken or not front(d.shut.Position, 8) then continue end
+		m.tries[i] = (m.tries[i] or 0) + 1
+		if d.lock == "" or m.tries[i] >= 3 then
+			swing(i, true, if d.lock == "" then "hand" else "break")
+		else
+			ring("door", d.leaf, 0.8, 0.9)
 		end
 		return
 	end
-	beast:shot(amount, by)
+	for n, h in plan.hides do
+		if front(place(h), 8) then
+			drag(n, m)
+			return
+		end
+	end
+	for what, at in generators :: { [string]: Vector3 } do
+		if (if what == "exits" then exits else vault) ~= "open" or not front(at + Vector3.new(0, 0, 5.8), 12) then continue end
+		m.tries[what] = (m.tries[what] or 0) + 1
+		if m.tries[what] >= 4 then
+			m.tries[what] = 0
+			wreck(what)
+		end
+		return
+	end
+end
+local function own(m: Mon, p: Player, now: number)
+	local root, humanoid = body(p)
+	if not root or not humanoid or root:GetAttribute("Monster") ~= true then return end
+	m.pos = feet(root, humanoid)
+	local l = root.CFrame.LookVector
+	m.yaw = math.atan2(-l.X, -l.Z)
+	local params = RaycastParams.new()
+	params.FilterType, params.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { map.Walls, map.Gates, map.FurnitureBlocks }
+	local up = workspace:Raycast(m.pos + Vector3.yAxis * 2, Vector3.yAxis * 14, params)
+	m.room = if up then up.Distance + 2 else 14
+	local function new(name: string, had: number): number? -- a new press since last time?
+		local n = (root:GetAttribute(name) :: number?) or 0
+		return if n > had then n else nil
+	end
+	local c, j, d = new("Claws", m.claws), new("Leaps", m.leaps), new("Darks", m.darks)
+	if c then
+		m.claws, m.blow = c, now + 0.3
+	end
+	if j then
+		m.leaps, m.leapt = j, now + Config.monster.lungeFor + 0.1
+	end
+	if d then
+		m.darks = d
+		dark(m.pos)
+	end
+	if m.blow > 0 and now >= m.blow then
+		m.blow = 0
+		claw(m)
+	end
+	if now < m.leapt and strike(m, 6.5, 0.2, 40) then m.leapt = 0 end
+	root:SetAttribute("MonsterLife", math.max(0, (m.health + m.shield) / (m.most + m.full)))
+end
+-- It's over for the person in it. The round may go on
+local function retire(m: Mon)
+	local p = m.player
+	m.player = nil
+	if p and Heist.hunted then Heist.hunted(p, m.caught, os.clock() - began) end
+end
+
+Hits.beast = function(amount, by, which)
+	local found: number? = nil
+	for i, m in mons do
+		if m.part == which or m.player == which then found = i end
+	end
+	local m = if found then mons[found] else nil
+	if not found or not m then return end
+	m.hurtAt = os.clock()
+	local soak = math.min(m.shield, amount)
+	m.shield -= soak
+	m.health -= amount - soak
+	m.part:SetAttribute("Flinch", ((m.part:GetAttribute("Flinch") :: number?) or 0) + 1)
+	if m.health > 0 then
+		if m.brain then m.brain:shot(amount, by) end
+		return
+	end
+	m.part:SetAttribute("Dead", true)
+	m.part.CanQuery = false
+	table.remove(mons, found)
+	State:SetAttribute("Monsters", #mons)
+	tell(if #mons == 0 then "It's dead" else `One is dead. {#mons} left`)
+	if exits == "sealed" then
+		exits = "open"
+		gate("exits", true)
+		State:SetAttribute("Exits", exits)
+		tell("It's dead. The exits are open again")
+	end
+	retire(m)
 end
 Hits.heard = function(player, g)
 	if not Heist.running or not inside[player] then return end
@@ -518,6 +672,9 @@ function Heist.stop()
 		for p in inside do
 			result(p, false)
 		end
+		for _, m in table.clone(mons) do
+			retire(m)
+		end
 	end
 	Heist.running = false
 	for _, c in computers do
@@ -533,16 +690,16 @@ function Heist.stop()
 	table.clear(healing)
 	table.clear(solved)
 	folder:ClearAllChildren()
-	beast = nil
-	if flesh then
-		flesh:Destroy()
-		flesh = nil
-	end
+	table.clear(hitBy)
+	table.clear(fell)
+	table.clear(mons)
+	dens:ClearAllChildren()
 	for _, d in doors do
 		d.prompt.Enabled = false
 	end
 end
-function Heist.begin(players: { Player }, level: string, seed: number?)
+-- monsters: the people who are it. computers: how many more the computer plays
+function Heist.begin(players: { Player }, level: string, seed: number?, monsters: { Player }?, computers: number?)
 	Heist.stop()
 	local r = Random.new(seed or math.random(1, 1e9))
 	local function rnd(): number return r:NextNumber() end
@@ -565,7 +722,7 @@ function Heist.begin(players: { Player }, level: string, seed: number?)
 	for i, c in plan.computers do
 		list[i] = { at = place(c), need = 0, far = c[5], passage = false }
 	end
-	for _, i in Loot.computers(list, rnd, math.min(12, Loot.need[n] + 3)) do
+	for _, i in Loot.computers(list, rnd, Loot.screens(n)) do
 		computer(i)
 	end
 	for _, l in Loot.round(small, big, rnd, n) do
@@ -578,20 +735,59 @@ function Heist.begin(players: { Player }, level: string, seed: number?)
 	State:SetAttribute("Done", 0)
 	State:SetAttribute("Exits", exits)
 	State:SetAttribute("Vault", vault)
-	State:SetAttribute("Monster", "")
 	State:SetAttribute("Left", nil)
 	State:SetAttribute("Ends", workspace:GetServerTimeNow() + LONGEST)
 	warned = 0
-	health, shield = 100 + 50 * (n - 1), 40 + 20 * (n - 1)
-	fullShield, began = shield, os.clock()
-	beast = Hunter.new(Heist.world(), place(plan.monster), level, nil, r:NextInteger(1, 1e9))
-	local part = Instance.new("Part")
-	part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.Transparency, part.Size, part.CastShadow = "Beast", true, false, false, 1, Vector3.new(3.4, 11, 3), false
-	part.Position = place(plan.monster) + Vector3.yAxis * 5.5
-	part.Parent = workspace
-	flesh = part
+	began, grade = os.clock(), level
+	local hunters: { Player } = monsters or {}
+	local many = #hunters + (computers or 1)
+	for i = 1, many do
+		local at, p = Heist.den(i), hunters[i]
+		local part = Instance.new("Part")
+		part.Name, part.Anchored, part.CanCollide, part.CanTouch, part.Transparency, part.Size, part.CastShadow = "Beast", true, false, false, 1, Vector3.new(3.4, 11, 3), false
+		part.Position = at + Vector3.yAxis * 5.5
+		if p then part:SetAttribute("Owner", p.UserId) end
+		part.Parent = dens
+		local life, full = 100 + 50 * (n - 1) / many, 40 + 20 * (n - 1) / many -- the more there are, the less each can take
+		local brain = if p then nil else Hunter.new(Heist.world(), at, level, nil, r:NextInteger(1, 1e9))
+		if brain then
+			brain.asleep += (i - 1) * 12
+		end -- not all down the same hallway at once
+		mons[i] = {
+			brain = brain,
+			player = p,
+			part = part,
+			pos = at,
+			yaw = 0,
+			room = 12,
+			health = life,
+			most = life,
+			shield = full,
+			full = full,
+			hurtAt = 0,
+			claws = 0,
+			leaps = 0,
+			darks = 0,
+			blow = 0,
+			leapt = 0,
+			caught = 0,
+			tries = {},
+		}
+		local root = if p then body(p) else nil
+		if root then
+			Bags.bare(root)
+			root:SetAttribute("Light", false)
+			root:SetAttribute("Breath", Config.monster.wind)
+			root:SetAttribute("EvolveUntil", time() + Config.monster.evolve)
+			root:SetAttribute("MonsterLife", 1)
+			root:SetAttribute("Monster", true)
+		end
+	end
+	State:SetAttribute("Monsters", many)
 	Heist.running = true
 end
+-- Where each monster starts, on the floor
+function Heist.den(i: number): Vector3 return place(plan.monster) + Vector3.new((i - 1) * 4, 0, 0) end
 -- They died: everything they carried is there for the others
 function Heist.died(p: Player)
 	if not inside[p] then return end
@@ -605,34 +801,52 @@ function Heist.died(p: Player)
 end
 function Heist.gone(p: Player)
 	if inside[p] then Heist.died(p) end
+	local m = monster(p)
+	if m then -- they left: the computer takes over where they were
+		retire(m)
+		local b = Hunter.new(Heist.world(), m.pos, grade)
+		b.asleep, m.brain = 3, b
+		m.part:SetAttribute("Owner", nil)
+	end
+	hitBy[p], fell[p] = nil, nil
 	from[p], healing[p], stepAt[p], seenAt[p], asked[p], solved[p] = nil, nil, nil, nil, nil, nil
 end
-Heist.beast = function(): Hunter.Hunter? return beast end
-Heist.state = function(): (number, string, string, number) return health, exits, vault, #computers end
+Heist.monster = monster
+Heist.beast = function(): Hunter.Hunter? return mons[1] and mons[1].brain end
 
 function Heist.step(dt: number)
 	if not Heist.running then return end
 	local now = os.clock()
-	local b = beast
-	if b then
-		b:update(dt)
-		if flesh then
-			local tall = math.min(11, math.max(4, b.room - 0.3))
-			flesh.Size = Vector3.new(3.4, tall, 3)
-			flesh.CFrame = CFrame.new(b.pos + Vector3.yAxis * tall / 2) * CFrame.Angles(0, b.yaw, 0)
-			flesh:SetAttribute("Room", math.round(b.room * 4) / 4)
-			flesh:SetAttribute("Hit", b.hit)
-			flesh:SetAttribute("Leap", b.leapt)
-			flesh:SetAttribute("Cries", b.cries)
-			flesh:SetAttribute("Cry", b.cry)
-			flesh:SetAttribute("Chase", b.chase)
+	for _, m in table.clone(mons) do
+		local part, b = m.part, m.brain
+		if b then
+			b:update(dt)
+			m.pos, m.yaw, m.room = b.pos, b.yaw, b.room
+			part:SetAttribute("Hit", b.hit)
+			part:SetAttribute("Leap", b.leapt)
+			part:SetAttribute("Cries", b.cries)
+			part:SetAttribute("Cry", b.cry)
+			part:SetAttribute("Chase", b.chase)
+			if b.target then seenAt[b.target.id] = now end
+		elseif m.player then
+			own(m, m.player, now)
+			part:SetAttribute("Hit", m.claws)
+			part:SetAttribute("Leap", m.leaps)
 		end
-		if b.target then seenAt[b.target.id] = now end
-		if shield < fullShield and now - hurtAt > 8 then shield = math.min(fullShield, shield + fullShield * 0.05 * dt) end
+		local tall = math.min(11, math.max(4, m.room - 0.3))
+		part.Size = Vector3.new(3.4, tall, 3)
+		part.CFrame = CFrame.new(m.pos + Vector3.yAxis * tall / 2) * CFrame.Angles(0, m.yaw, 0)
+		part:SetAttribute("Room", math.round(m.room * 4) / 4)
+		if m.shield < m.full and now - m.hurtAt > 8 then m.shield = math.min(m.full, m.shield + m.full * 0.05 * dt) end
 	end
 	for p in inside do
 		local root, humanoid = body(p)
 		if not root or not humanoid then continue end
+		local down = root:GetAttribute("Down") == true
+		if down and not fell[p] and hitBy[p] then
+			hitBy[p].caught += 1
+		end
+		fell[p] = down or nil
 		-- Footsteps carry. Crouching makes none
 		local v = root.AssemblyLinearVelocity
 		local speed = Vector3.new(v.X, 0, v.Z).Magnitude
@@ -688,15 +902,15 @@ function Heist.step(dt: number)
 		end
 	end
 	local time = LONGEST - (now - began)
-	if exits ~= "sealed" and health > 0 and ((warned == 0 and time < 300) or (warned == 1 and time < 60)) then
+	if exits ~= "sealed" and #mons > 0 and ((warned == 0 and time < 300) or (warned == 1 and time < 60)) then
 		warned += 1
 		tell(if warned == 1 then "5 minutes left before it seals the exits" else "1 minute left before it seals the exits")
 	end
-	if exits ~= "sealed" and health > 0 and now - began > LONGEST then
+	if exits ~= "sealed" and #mons > 0 and now - began > LONGEST then
 		exits, sealedAt = "sealed", now
 		gate("exits", false)
 		State:SetAttribute("Exits", exits)
-		tell("You took too long. The exits are shut. Kill it, or you won't get out")
+		tell("You took too long. The exits are shut. Kill a monster, or you won't get out")
 	end
 	local left: number? = nil
 	if exits == "sealed" then

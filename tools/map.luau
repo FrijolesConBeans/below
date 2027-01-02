@@ -30,7 +30,7 @@ local NEED = { -- map = { folder path = smallest number of things in it }
 		["Furniture"] = 5000,
 	},
 }
-local PROMPTS = { Lobby = { "StartBoard", "ModeBoard", "LevelBoard", "Markers/HallGuns/GunSpot" }, Clinic = { "Gates/ExitDoor" }, Hospital = {} }
+local PROMPTS = { Lobby = { "StartBoard", "ModeBoard", "LevelBoard", "TeamBoard", "Markers/HallGuns/GunSpot" }, Clinic = { "Gates/ExitDoor" }, Hospital = {} }
 local REACH = {
 	Lobby = { "Markers/HallGuns", "Markers/HallThings" },
 	Clinic = { "Markers/WallGuns", "Markers/Perks", "Markers/MysteryBoxes", "Markers/AmmoBoxes", "Markers/Power", "Markers/UpgradeBench" },

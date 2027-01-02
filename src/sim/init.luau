@@ -5,7 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local CONTEXT = "GameplayContext"
-local GROUPS: { any } = { require(script.Life), require(script.Movement), require(script.Guns) }
+local GROUPS: { any } = { require(script.Life), require(script.Movement), require(script.Guns), require(script.Monster) }
 local module = {}
 
 local function ensureInput(player: Player)

@@ -22,6 +22,29 @@ local function answer(w)
 	end
 	return nil
 end
+local BONES = {
+	root = { 0.00, -6.11, 0.01 },
+	hips = { 0.00, 6.66, -0.14 },
+	legR = { -0.88, 5.98, -0.14 },
+	legL = { 0.88, 5.98, -0.14 },
+	spine = { 0.00, 7.75, -0.20 },
+	shinR = { -1.29, 3.40, 0.14 },
+	shinL = { 1.29, 3.40, 0.14 },
+	chest = { -0.00, 8.98, -0.27 },
+	footR = { -1.43, 0.68, -0.34 },
+	footL = { 1.43, 0.68, -0.34 },
+	armR = { -1.43, 9.52, -0.27 },
+	armL = { 1.43, 9.52, -0.27 },
+	neck = { 0.00, 10.34, -0.14 },
+	foreR = { -2.45, 7.75, -0.20 },
+	foreL = { 2.45, 7.75, -0.20 },
+	head = { 0.00, 10.88, 0.00 },
+	handR = { -3.40, 6.46, 0.34 },
+	handL = { 3.40, 6.46, 0.34 },
+	throat = { 0.00, 10.88, 0.48 },
+	clawR = { -3.60, 5.92, 0.61 },
+	clawL = { 3.60, 5.92, 0.61 },
+} -- where the real ones are
 return {
 	["each of the six puzzles opens, can be played with buttons, and sends the right answer"] = function()
 		for seed = 600, 605 do
@@ -287,5 +310,160 @@ return {
 			named(buttons(gui), "Done").Activated.fire()
 		end
 		State:SetAttribute("Phase", "lobby")
+	end,
+	["the teams menu joins, leaves, votes, and shows what others pick while it's open"] = function()
+		local w = S.device()
+		local player = w.me
+		local friend = S.thing("Player", { Name = "Friend" })
+		w.people = { player, friend }
+		friend:SetAttribute("Pick", 2)
+		w.load("Panel")
+		local gui = player.PlayerGui.Panel
+		w.prompts.PromptTriggered.fire({ Name = "Prompt", Parent = { Name = "TeamBoard" } })
+		assert(gui.Enabled)
+		named(buttons(gui), "Join", 2).Activated.fire()
+		named(buttons(gui), "Vote", 3).Activated.fire()
+		assert(S.sent[1][2] == "Team" and S.sent[1][3] == 2 and S.sent[2][2] == "Vote" and S.sent[2][3] == 3)
+		player:SetAttribute("Pick", 2)
+		player:SetAttribute("Vote", 3)
+		w.step(1)
+		named(buttons(gui), "Your team").Activated.fire()
+		named(buttons(gui), "Your vote")
+		assert(S.sent[3][2] == "Team" and S.sent[3][3] == 0, "tapping your own team should leave it")
+		w.storage.State:SetAttribute("Scores", "1:200,2:9000")
+		player:SetAttribute("Team", 2)
+		named(buttons(gui), "Done").Activated.fire()
+		w.storage.Result.OnClientEvent.fire({ hunter = true, caught = 2, sum = { rank = 1, was = 1, earned = 180, pay = 1200, sold = 0, unlocked = {} } })
+		w.step(2)
+		local text = ""
+		for _, d in gui:GetDescendants() do
+			if d:IsA("TextLabel") then
+				text ..= d.Text .. "|"
+			end
+		end
+		for _, want in { "You were the monster", "caught 2, and made $1200", "Blue   $9000   your team", "Red   $200" } do
+			assert(text:find(want, 1, true), `no "{want}" in {text}`)
+		end
+	end,
+	["as the monster you get claws, a leap and the dark; as a thief they're gone again"] = function()
+		local r = require("@lune/roblox")
+		local w = S.device()
+		local body, root = S.thing("Model", { Name = "Body" }), S.thing("Part", { Name = "HumanoidRootPart" })
+		root.Parent = body
+		local was = getmetatable(w.me).__index
+		getmetatable(w.me).__index = function(t, k) return if k == "Character" then body else was(t, k) end
+		for _, n in { "Lobby", "Clinic" } do
+			S.thing("Folder", { Name = n }).Parent = w.world
+		end
+		local context = S.thing("InputContext", { Name = "GameplayContext" })
+		context.Parent = w.me
+		w.load("Hud")
+		local gui = w.me.PlayerGui.Hud
+		local function shown()
+			local l = {}
+			for _, d in gui:GetDescendants() do
+				if d:IsA("TextLabel") and d.Parent:IsA("Frame") and d.Parent.Visible then l[d.Text] = true end
+			end
+			return l
+		end
+		w.step(0.5)
+		assert(shown().Use and shown().Light and not shown().Aim, "empty hands should only have Use")
+		root:SetAttribute("Monster", true)
+		root:SetAttribute("EvolveUntil", w.now + 5)
+		root:SetAttribute("LeapAt", w.now + 9)
+		root:SetAttribute("MonsterLife", 0.5)
+		w.step(0.1)
+		local s, evolving = shown(), false
+		assert(s.Claws and s.Dark and s["9"] and not s.Crouch and not s.Reload, "the monster's buttons are wrong")
+		for _, d in gui:GetDescendants() do
+			if d:IsA("TextLabel") and d.Text:find("evolving", 1, true) and d.TextTransparency == 0 then evolving = true end
+		end
+		assert(evolving, "it doesn't say you're evolving")
+		w.step(9.5)
+		assert(shown().Leap)
+		root:SetAttribute("Monster", nil)
+		w.step(0.1)
+		assert(shown().Use and shown().Crouch and not shown().Claws)
+		local _ = r
+	end,
+	["names: everyone in the lobby, only your team in a heist, never a rival or the monster"] = function()
+		local w = S.device()
+		local function person(name)
+			local p = if name == "Me" then w.me else S.thing("Player", { Name = name })
+			local body, root = S.thing("Model", { Name = name }), S.thing("Part", { Name = "HumanoidRootPart" })
+			root.Parent = body
+			local was = getmetatable(p).__index
+			getmetatable(p).__index = function(t, k) return if k == "Character" then body elseif k == "DisplayName" then name else was(t, k) end
+			return p, root
+		end
+		local _, mine = person("Me")
+		local mate, mateRoot = person("Mate")
+		local rival, rivalRoot = person("Rival")
+		local beast, beastRoot = person("Beast")
+		w.people = { w.me, mate, rival, beast }
+		w.load("Crew")
+		local function seen()
+			local l = {}
+			for _, g in w.me.PlayerGui:GetChildren() do
+				if g.Name == "Tag" and g.Enabled then table.insert(l, g.Words.Text) end
+			end
+			table.sort(l)
+			return table.concat(l, " ")
+		end
+		w.step(0.5)
+		assert(seen() == "Beast Mate Rival", seen())
+		w.me:SetAttribute("Team", 1)
+		mate:SetAttribute("Team", 1)
+		rival:SetAttribute("Team", 2)
+		for _, r in { mine, mateRoot, rivalRoot } do
+			r:SetAttribute("Heist", true)
+		end
+		beastRoot:SetAttribute("Monster", true)
+		w.step(0.5)
+		assert(seen() == "Mate", seen())
+	end,
+	["two monsters are drawn at once, and never your own"] = function()
+		local w = S.device()
+		local kit, beasts, alpha, skin =
+			S.thing("Folder", { Name = "Kit" }), S.thing("Folder", { Name = "Beasts" }), S.thing("Model", { Name = "Alpha" }), S.thing("Part", { Name = "Skin" })
+		kit.Parent, beasts.Parent, alpha.Parent, skin.Parent = w.storage, kit, beasts, alpha
+		for n, at in BONES do
+			local b = S.thing("Bone", { Name = n })
+			b.CFrame = require("@lune/roblox").CFrame.new(at[1], at[2], at[3])
+			b.Parent = skin
+		end
+		local dens = S.thing("Folder", { Name = "Beasts" })
+		dens.Parent = w.world
+		local parts = {}
+		for i = 1, 3 do
+			local p = S.thing("Part", { Name = "Beast" })
+			p.Parent = dens
+			parts[i] = p
+		end
+		parts[3]:SetAttribute("Owner", w.me.UserId)
+		w.load("Beast")
+		w.step(0.5)
+		local function drawn()
+			local n = 0
+			for _, m in w.world:GetChildren() do
+				if m.Name == "Alpha" then
+					n += 1
+				end
+			end
+			return n
+		end
+		assert(drawn() == 2, `{drawn()} drawn`)
+		parts[3]:SetAttribute("Hit", 1)
+		w.step(0.2)
+		local red = false
+		for _, f in w.me.PlayerGui.Claws:GetChildren() do
+			red = red or f.BackgroundTransparency < 1
+		end
+		assert(red, "your own swing doesn't show")
+		for _, p in parts do
+			p.Parent = nil
+		end
+		w.step(0.2)
+		assert(drawn() == 0, "they stay after the round")
 	end,
 }

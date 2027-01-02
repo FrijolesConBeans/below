@@ -53,23 +53,27 @@ local function unhand(b: Bag, root: BasePart, slot: number): Thing?
 	return thing
 end
 
+-- Empty hands
+function Bags.bare(root: BasePart)
+	for slot = 1, 2 do
+		root:SetAttribute("Gun" .. slot, nil)
+		root:SetAttribute("Mag" .. slot, 0)
+		root:SetAttribute("Spare" .. slot, 0)
+	end
+	root:SetAttribute("Slot", 1)
+	root:SetAttribute("Endless", false)
+	root:SetAttribute("Perk", "")
+	root:SetAttribute("ReloadAt", 0)
+	root:SetAttribute("Health", 100)
+end
 -- kit: what they brought from their stash. Nothing: only bandages and a medkit, and every gun has to be found
 function Bags.begin(player: Player, kit: { string }?)
 	local b: Bag = { list = {}, slots = 0, value = 0, cards = {}, count = { bandage = 3, medkit = 1, lockpick = 0 }, pocket = {}, vest = "", armor = 0 }
 	bags[player] = b
 	local root = body(player)
 	if root then
-		for slot = 1, 2 do
-			root:SetAttribute("Gun" .. slot, nil)
-			root:SetAttribute("Mag" .. slot, 0)
-			root:SetAttribute("Spare" .. slot, 0)
-		end
-		root:SetAttribute("Slot", 1)
+		Bags.bare(root)
 		root:SetAttribute("Heist", true)
-		root:SetAttribute("Endless", false)
-		root:SetAttribute("Perk", "")
-		root:SetAttribute("ReloadAt", 0)
-		root:SetAttribute("Health", 100)
 		local slot = 1
 		for _, k in kit or {} do
 			if Loot.vests[k] then

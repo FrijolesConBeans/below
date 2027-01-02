@@ -179,6 +179,15 @@ function Saves.finish(player: Player, r: Progress.Result): any
 	return sum
 end
 
+function Saves.hunted(player: Player, caught: number, seconds: number): any
+	local l = lives[player]
+	if not l then return nil end
+	local sum = Progress.hunted(l.profile, caught, seconds)
+	changed(player)
+	if player.Parent then task.spawn(save, l, false) end
+	return sum
+end
+
 -- Runs once, from Game.server
 function Saves.start()
 	task.spawn(function()

@@ -239,8 +239,31 @@ check("left alone it keeps wandering, and never gets stuck or leaves the buildin
 end)
 check("the round ends cleanly", function()
 	Heist.stop()
-	assert(#workspace.Loot:GetChildren() == 0 and not workspace:FindFirstChild("Beast"))
+	assert(#workspace.Loot:GetChildren() == 0 and #workspace.Beasts:GetChildren() == 0)
 end)
+check("three monsters fit where they start, and each can be killed", function()
+	local Hits = require(game:GetService("ServerScriptService").Hits)
+	Heist.begin({}, "hard", 9, {}, 3)
+	local blocks = workspace.Beasts:GetChildren()
+	assert(#blocks == 3, `{#blocks} monsters`)
+	for i = 1, 3 do
+		local at = Heist.den(i)
+		local floor = workspace:Raycast(at + Vector3.yAxis * 3, Vector3.yAxis * -6)
+		assert(floor and floor.Instance.CanCollide, `no floor under monster {i}`)
+		for _, p in workspace:GetPartBoundsInBox(CFrame.new(floor.Position + Vector3.yAxis * 3.4), Vector3.new(2.2, 5, 2.2)) do
+			assert(not p.CanCollide, `{p:GetFullName()} is in the way of monster {i}`)
+		end
+	end
+	for i, b in blocks do
+		for _ = 1, 60 do
+			if b:GetAttribute("Dead") then break end
+			Hits.beast(10, b.Position, b)
+		end
+		assert(b:GetAttribute("Dead") and game:GetService("ReplicatedStorage").State:GetAttribute("Monsters") == 3 - i, `monster {i} won't die`)
+	end
+	Heist.stop()
+end)
+check("the teams board is there", function() assert(workspace.Lobby.TeamBoard.Prompt and workspace.Lobby.TeamBoard.Gui.Text) end)
 -- ---- what people carry and keep, with a pretend person
 local Bags, Saves, Progress = require(game:GetService("ServerScriptService").Bags), require(game:GetService("ServerScriptService").Saves), require(Storage.Progress)
 local function pretend()

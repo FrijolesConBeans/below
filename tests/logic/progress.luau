@@ -81,6 +81,12 @@ return {
 		local r = P.finish(p, result({ haul = { "lmg" } }))
 		assert(r.sold == 1 and p.money == 4000 and not p.stash.lmg)
 	end,
+	["the monster is paid for catches and keeps its stash"] = function()
+		local p = P.fresh()
+		p.stash = { smg = 1 }
+		local r = P.hunted(p, 3, 500)
+		assert(p.money == 1800 and r.pay == 1800 and p.xp == 240 and p.stash.smg == 1)
+	end,
 	["a broken or old save never breaks the game"] = function()
 		for _, raw in { 5, "x", {}, { money = -5, xp = 0 / 0, stash = { nope = 2, smg = "a" }, bring = { 4, "gone" }, out = 3 } } do
 			local p = P.clean(raw)

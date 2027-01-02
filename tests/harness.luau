@@ -76,6 +76,7 @@ function M.world(opts)
 	end
 	w.Config, w.Life, w.Movement, w.run, w.people = load("src/Config"), load("src/sim/Life"), load("src/sim/Movement"), run, people
 	w.Arms, w.Guns = load("src/Arms"), load("src/sim/Guns")
+	w.Monster = load("src/sim/Monster")
 	if w.Life.Start then w.Life.Start() end
 
 	function w.join(name)
@@ -114,6 +115,7 @@ function M.world(opts)
 				w.Life.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
 				w.Movement.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
 				w.Guns.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
+				w.Monster.SimulatePlayer(p, p.humanoid, p.root, p.context, w.dt)
 			end
 			run.PostSimulation.fire(w.dt)
 		end

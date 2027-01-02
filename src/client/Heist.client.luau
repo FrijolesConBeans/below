@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 local Storage = game:GetService("ReplicatedStorage")
 local Arms = require(Storage.Arms)
 local Loot = require(Storage.Loot)
+local Teams = require(Storage.Teams)
 local Rigs = require(script.Parent.Rigs)
 local me, State = Players.LocalPlayer, Storage.State
 local WHITE, FONT = Color3.fromRGB(244, 245, 242), Font.fromEnum(Enum.Font.Gotham)
@@ -100,6 +101,7 @@ local function text(at: UDim2, anchor: Vector2, size: number, align: Enum.TextXA
 	return l
 end
 local job = text(UDim2.new(0.5, 0, 0, 6), Vector2.new(0.5, 0), 17, Enum.TextXAlignment.Center)
+local race = text(UDim2.new(0.5, 0, 0, 30), Vector2.new(0.5, 0), 14, Enum.TextXAlignment.Center)
 local purse = text(UDim2.fromOffset(20, 50), Vector2.zero, 17, Enum.TextXAlignment.Left)
 local carried = text(UDim2.fromOffset(20, 74), Vector2.zero, 14, Enum.TextXAlignment.Left)
 local chips = make("Frame", gui, { Position = UDim2.fromOffset(20, 102), Size = UDim2.fromOffset(200, 14), BackgroundTransparency = 1 })
@@ -286,13 +288,18 @@ RunService.RenderStepped:Connect(function()
 	touch.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch and not Rigs.open
 	local done, need, exits, left = State:GetAttribute("Done") or 0, State:GetAttribute("Need") or 0, State:GetAttribute("Exits"), State:GetAttribute("Left") :: number?
 	job.Text = if exits == "sealed"
-		then `Kill it. {left or 0} seconds left`
+		then `Kill a monster. {left or 0} seconds left`
 		elseif exits == "open" then (if left then `The vault shuts in {left}` else "Get to an exit")
 		else `{done} of {need} computers working`
 	local ends = math.max(0, math.floor(((State:GetAttribute("Ends") :: number?) or 0) - workspace:GetServerTimeNow()))
 	if exits ~= "sealed" and not left then
 		job.Text ..= string.format("   %d:%02d", ends // 60, ends % 60)
 	end
+	local scores, made = Teams.read(State:GetAttribute("Scores") :: string?), {}
+	for _, x in if #scores > 1 then scores else {} do
+		table.insert(made, `{Teams.names[x.team]} ${x.worth}`)
+	end
+	race.Text = table.concat(made, "   ")
 	purse.Text = `Bag {me:GetAttribute("Slots") or 0}/{Loot.bag}   ${me:GetAttribute("Value") or 0}`
 	local l = { `Bandages {me:GetAttribute("bandage") or 0}` }
 	if ((me:GetAttribute("medkit") :: number?) or 0) > 0 then table.insert(l, "Medkit") end

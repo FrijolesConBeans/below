@@ -21,6 +21,7 @@ local function pressed(root: BasePart, context: Instance, name: string): (boolea
 end
 
 function group.SimulatePlayer(_player: Player, humanoid: Humanoid, root: BasePart, context: Instance, dt: number)
+	if root:GetAttribute("Monster") == true then return end -- Monster.luau moves those
 	local held = pressed(root, context, "SprintAction")
 	local _, latch = pressed(root, context, "SprintToggleAction")
 	local _, duck = pressed(root, context, "CrouchAction")

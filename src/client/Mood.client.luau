@@ -3,11 +3,15 @@
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 local CLINIC, LOBBY = Lighting.Ambient, Color3.new(0.06, 0.066, 0.06)
+local HUNTING, me = Color3.new(0.34, 0.2, 0.18), game:GetService("Players").LocalPlayer
 local lobby = workspace:WaitForChild("Lobby") :: Instance
 
 RunService.Heartbeat:Connect(function(dt)
 	local there = workspace.CurrentCamera.CFrame.X > 1200 -- the lobby stands 1500 studs away from the clinic
-	Lighting.Ambient = Lighting.Ambient:Lerp(if there then LOBBY else CLINIC, math.min(1, dt * 3))
+	local c = me.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart")
+	local hunting = root and root:GetAttribute("Monster") -- the monster sees in the dark
+	Lighting.Ambient = Lighting.Ambient:Lerp(if hunting then HUNTING elseif there then LOBBY else CLINIC, math.min(1, dt * 3))
 end)
 
 local function set(lamp: BasePart, on: boolean)

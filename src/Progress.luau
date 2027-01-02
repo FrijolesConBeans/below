@@ -169,6 +169,15 @@ function Progress.finish(p: Profile, r: Result): { rank: number, was: number, ea
 	local rank = Progress.rank(p.xp)
 	return { rank = rank, was = was, earned = earned, sold = sold, unlocked = Progress.unlocks(was, rank) }
 end
+-- Playing as the monster: paid for everyone they put on the floor. They brought nothing, so they lose nothing
+function Progress.hunted(p: Profile, caught: number, seconds: number): { rank: number, was: number, earned: number, sold: number, unlocked: { string }, pay: number }
+	local was = Progress.rank(p.xp)
+	local earned, pay = caught * 60 + (if seconds >= 120 then 60 else 0), caught * 600
+	p.xp += earned
+	p.money += pay
+	local rank = Progress.rank(p.xp)
+	return { rank = rank, was = was, earned = earned, sold = 0, unlocked = Progress.unlocks(was, rank), pay = pay }
+end
 -- What they earned while their save was still loading goes on top of it
 function Progress.merge(into: Profile, more: Profile)
 	into.money += more.money

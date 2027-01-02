@@ -116,7 +116,7 @@ local dot = make("Frame", veil, {
 make("UICorner", dot, { CornerRadius = UDim.new(1, 0) })
 
 -- Phone buttons, placed around the corner where the right thumb rests. Fire lets your thumb keep turning the view.
-local armed, prompts = false, {} :: { ProximityPrompt }
+local claws, armed, prompts = false, false, {} :: { ProximityPrompt }
 local Prompts = game:GetService("ProximityPromptService")
 Prompts.PromptShown:Connect(function(p) table.insert(prompts, p) end)
 Prompts.PromptHidden:Connect(function(p)
@@ -157,7 +157,7 @@ do
 			using = nil
 			return
 		end
-		if b[1] == "Fire" and not armed then -- empty hands: this is the Use button
+		if b[1] == "Fire" and not armed and not claws then -- empty hands: this is the Use button
 			using = if on then prompts[#prompts] else nil
 			if using then using:InputHoldBegin() end
 			return
@@ -169,7 +169,7 @@ do
 	end
 	k.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType ~= Enum.UserInputType.Touch then return end
-		if b[1] == "Aim" then -- tap to aim, tap again to stop
+		if b[1] == "Aim" and not claws then -- tap to aim, tap again to stop
 			toggled = not toggled
 			fire(toggled)
 			return
@@ -228,7 +228,7 @@ end)
 RunService.RenderStepped:Connect(function()
 	local c = me.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart")
-	purse.Visible = root ~= nil and root:GetAttribute("Heist") ~= true and not Rigs.open and me:GetAttribute("Money") ~= nil
+	purse.Visible = root ~= nil and root:GetAttribute("Heist") ~= true and root:GetAttribute("Monster") ~= true and not Rigs.open and me:GetAttribute("Money") ~= nil
 	if purse.Visible then purse.Text = `Rank {me:GetAttribute("Rank") or 1}   ${me:GetAttribute("Money")}` end
 	if not root then
 		hpBack.Visible, airBack.Visible, rounds.Visible, dot.Visible = false, false, false, false
@@ -238,9 +238,12 @@ RunService.RenderStepped:Connect(function()
 	local life: number, breath: number, down =
 		(root:GetAttribute("Health") :: number?) or Config.hp, (root:GetAttribute("Breath") :: number?) or Config.sprintFor, root:GetAttribute("Down") == true
 	local full = Config.hp * (if root:GetAttribute("Perk") == "blood" then Arms.boost.blood else 1)
-	hpBack.Visible, airBack.Visible = life < full, breath < Config.sprintFor - 0.05 and not down
+	local monster = root:GetAttribute("Monster") == true
+	local lungs = if monster then Config.monster.wind else Config.sprintFor
+	if monster then life = full * ((root:GetAttribute("MonsterLife") :: number?) or 1) end
+	hpBack.Visible, airBack.Visible = life < full, breath < lungs - 0.05 and not down
 	hp.Size, hp.BackgroundColor3 = UDim2.fromScale(math.min(1, life / full), 1), if life < 40 then RED else WHITE
-	air.Size, air.BackgroundTransparency = UDim2.fromScale(breath / Config.sprintFor, 1), if root:GetAttribute("Worn") then 0.6 else 0
+	air.Size, air.BackgroundTransparency = UDim2.fromScale(math.min(1, breath / lungs), 1), if root:GetAttribute("Worn") then 0.6 else 0
 	hurt.BackgroundTransparency = if down then 0.72 else 1 - math.max(0, 0.4 - life / Config.hp) * 0.5
 	state.TextTransparency = if down then 0 else 1
 	local slot = tostring(root:GetAttribute("Slot") or 1)
@@ -252,12 +255,31 @@ RunService.RenderStepped:Connect(function()
 	pad.Aim.Visible, pad.Reload.Visible, pad.Swap.Visible = armed, armed, two;
 	(pad.Fire :: any).TextLabel.Text = if armed then "Fire" else "Use"
 	if not armed then pad.Fire.BackgroundTransparency = if #prompts > 0 then 0.2 else 0.75 end -- lights up when there's something to use
+	claws = monster
+	pad.Crouch.Visible = not monster
+	if monster then
+		pad.Aim.Visible, pad.Fire.BackgroundTransparency = true, 0.45
+		local function ready(name: string, at: string, words: string)
+			local wait = math.ceil(((root:GetAttribute(at) :: number?) or 0) - time());
+			(pad[name] :: any).TextLabel.Text = if wait > 0 then tostring(wait) else words
+		end
+		(pad.Fire :: any).TextLabel.Text = "Claws"
+		ready("Aim", "LeapAt", "Leap")
+		ready("Light", "DarkAt", "Dark")
+	else
+		(pad.Aim :: any).TextLabel.Text, (pad.Light :: any).TextLabel.Text = "Aim", "Light"
+	end
 	dot.Visible = g ~= nil and not down and not Rigs.open and Rigs.aim < 0.5
 	if g and name then
 		local endless = root:GetAttribute("Endless") == true or (Arms.endless[name] == true and root:GetAttribute("Heist") ~= true)
 		rounds.Text = if ((root:GetAttribute("ReloadAt") :: number?) or 0) > 0
 			then "Reloading"
 			else `{root:GetAttribute("Mag" .. slot) or g.mag} / {if endless then "∞" else root:GetAttribute("Spare" .. slot) or 0}`
+	end
+	local evolving = if monster then math.ceil(((root:GetAttribute("EvolveUntil") :: number?) or 0) - time()) else 0
+	if evolving > 0 then
+		state.TextTransparency = 0
+		state.Text = `You're evolving. {evolving}\nClaws also break locked doors, lockers and the generators downstairs`
 	end
 	if down then
 		state.Text = if root:GetAttribute("Helped")
