@@ -13,12 +13,13 @@ Stage 1 (Zombies), parts 1 and 2 are written:
 - **Bodies:** everyone is drawn as one of his men with his own walk and run, and you see your own arms.
 
 - **Heist, part 1 (2027-01-01):** hospital map, 309 or so things to take (three times the browser game, his pick) with twelve bigger ones, glowing outlines, all five ranked cards, 106 doors, lockpicks, six computer puzzles, bag, bandages, medkits, vests, lockers, exits, vault, sabotage and the 90 second lockdown, and the computer-played Alpha with four styles and three levels. The host picks mode and difficulty on two boards in the lobby. Code: `src/server/{Heist,Hunter,Bags}.luau`, `src/{Loot,Puzzles}.luau`, `src/client/{Heist,Hack,Beast}.client.luau`, `BeastPose.luau`.
+- **Heist, saving (2027-01-01):** money, rank and a stash of guns and vests. Rules in `src/Progress.luau`, storage in `src/server/Saves.luau` (DataStore `Players1`, one server holds a save at a time), shop and results in `src/client/Panel.client.luau`. You go in with nothing unless you bring something from the stash, and lose it if you don't get out. Real-server tests save and load on Roblox's storage.
 - `maps/source/hospital-plan.json` was worked out by the browser game's own walking grid: for every loot spot, how many ranks of card it takes to get there. If the map changes it has to be made again.
 
 ## Next
 1. Gus plays Heist, and we fix what he sees. He wants loot to glow at the outline and big things that fill the bag.
-2. Heist as a full game with progression: `docs/HEIST-PLAN.md`. Not started, waiting for his yes to the whole plan. Left out of it for now: the one behind you (`haunt.ts`), music (ask before uploading), the bunker.
-3. Money from a heist is only kept until you leave the game. Saving it needs his yes.
+2. Heist as a full game with progression: `docs/HEIST-PLAN.md`. He said yes. Step 2 (teams, people as monsters, the vote) is next. Left out of it for now: the one behind you (`haunt.ts`), music (ask before uploading), the bunker.
+3. Not tested: what Roblox does with gear when a server is shut down mid-round (`Saves.start` gives it back if it gets the chance).
 4. Zombies has a map but no monsters yet. All seven monster models are uploaded.
 5. Dress the clinic the way the lobby is.
 
@@ -40,6 +41,7 @@ Stage 3 is Hunted. Rules and numbers are in the browser game's `shared/` folder 
 | Heist start, hospital hallway, lobby look, boards | 2027-01-01 | Gus, six screenshots: dressing and boards look right |
 | New flashlight, mirror, pistol hands | never in Roblox | Tested on a pretend device and drawn outside Roblox |
 | Heist: loot, puzzles, monster, escape | never | Real-server tests: the monster walked from the basement to the front doors, hunted, lost people and wandered five minutes without sticking. Screens ran on a pretend device. Items, rooms and the Alpha were drawn outside Roblox |
+| Shop, results, guns in the bag, rank and money in the lobby | never | Screens ran on a pretend device |
 | Controller, two players, rescue | never | |
 
 ## Good to know
