@@ -35,7 +35,7 @@ function Saves.read(key: string, who: string): Progress.Profile?
 	return if got then Progress.clean(got) else nil
 end
 -- false: another server took over, so this one must not write any more
-function Saves.write(key: string, who: string, profile: Progress.Profile, leaving: boolean): boolean
+function Saves.write(key: string, who: string, profile: Progress.Profile, last: boolean): boolean
 	local ok = false
 	local data = Progress.clean(profile) -- a copy, so nothing changes while it's being sent
 	open():UpdateAsync(key, function(old: any): any
@@ -43,7 +43,7 @@ function Saves.write(key: string, who: string, profile: Progress.Profile, leavin
 		local hold = if type(old) == "table" then old.hold else nil
 		if type(hold) == "table" and hold.by ~= who then return nil end
 		ok = true
-		return { data = data, hold = if leaving then nil else { by = who, at = os.time() } }
+		return { data = data, hold = if last then nil else { by = who, at = os.time() } }
 	end)
 	return ok
 end
@@ -184,7 +184,7 @@ function Saves.start()
 	task.spawn(function()
 		while true do
 			task.wait(10)
-			for player, l in table.clone(lives) do
+			for _, l in table.clone(lives) do
 				if not l.busy and (l.dirty or os.clock() - l.at > EVERY) then task.spawn(save, l, false) end
 			end
 		end
