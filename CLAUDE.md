@@ -40,3 +40,5 @@ Lint can't run in a Claude cloud session (blocked download). GitHub runs it.
 
 ## Skills: load one when the job matches, not all
 `roblox-dev` code, `map-inspection` maps, `performance-audit` lag, `multiplayer-validation` anything shared, `gameplay-testing` before saying it works, `visual-consistency` looks.
+
+Lint only runs on GitHub. To catch shadowed and unused names before pushing: `.bin/selene --config <a file with std = "luau"> src` and ignore the unknown-global lines.
