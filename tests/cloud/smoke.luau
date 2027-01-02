@@ -248,6 +248,9 @@ check("three monsters fit where they start, and each can be killed", function()
 	assert(#blocks == 3, `{#blocks} monsters`)
 	for i = 1, 3 do
 		local at = Heist.den(i)
+		for j = 1, i - 1 do
+			assert((at - Heist.den(j)).Magnitude > 3.5, `monsters {j} and {i} start in the same place`)
+		end
 		local floor = workspace:Raycast(at + Vector3.yAxis * 3, Vector3.yAxis * -6)
 		assert(floor and floor.Instance.CanCollide, `no floor under monster {i}`)
 		for _, p in workspace:GetPartBoundsInBox(CFrame.new(floor.Position + Vector3.yAxis * 3.4), Vector3.new(2.2, 5, 2.2)) do
