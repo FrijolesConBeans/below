@@ -259,9 +259,9 @@ RunService.RenderStepped:Connect(function()
 	pad.Crouch.Visible = not monster
 	if monster then
 		pad.Aim.Visible, pad.Fire.BackgroundTransparency = true, 0.45
-		local function ready(name: string, at: string, words: string)
+		local function ready(button: string, at: string, words: string)
 			local wait = math.ceil(((root:GetAttribute(at) :: number?) or 0) - time());
-			(pad[name] :: any).TextLabel.Text = if wait > 0 then tostring(wait) else words
+			(pad[button] :: any).TextLabel.Text = if wait > 0 then tostring(wait) else words
 		end
 		(pad.Fire :: any).TextLabel.Text = "Claws"
 		ready("Aim", "LeapAt", "Leap")

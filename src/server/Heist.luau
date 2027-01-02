@@ -698,8 +698,8 @@ function Heist.stop()
 		d.prompt.Enabled = false
 	end
 end
--- monsters: the people who are it. computers: how many more the computer plays
-function Heist.begin(players: { Player }, level: string, seed: number?, monsters: { Player }?, computers: number?)
+-- monsters: the people who are it. played: how many more the computer plays
+function Heist.begin(players: { Player }, level: string, seed: number?, monsters: { Player }?, played: number?)
 	Heist.stop()
 	local r = Random.new(seed or math.random(1, 1e9))
 	local function rnd(): number return r:NextNumber() end
@@ -740,7 +740,7 @@ function Heist.begin(players: { Player }, level: string, seed: number?, monsters
 	warned = 0
 	began, grade = os.clock(), level
 	local hunters: { Player } = monsters or {}
-	local many = #hunters + (computers or 1)
+	local many = #hunters + (played or 1)
 	for i = 1, many do
 		local at, p = Heist.den(i), hunters[i]
 		local part = Instance.new("Part")

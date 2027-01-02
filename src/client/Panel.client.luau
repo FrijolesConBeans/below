@@ -285,10 +285,10 @@ local function tally(what: string): { { Player } }
 	return l
 end
 local function scoreboard()
-	local list = Teams.read(Storage.State:GetAttribute("Scores") :: string?)
-	if #list < 2 then return end
+	local made = Teams.read(Storage.State:GetAttribute("Scores") :: string?)
+	if #made < 2 then return end
 	words("Made by each team. Just for bragging", 15, true)
-	for _, x in list do
+	for _, x in made do
 		words(`{Teams.names[x.team]}   ${x.worth}{if x.team == me:GetAttribute("Team") then "   your team" else ""}`, 17)
 	end
 end
